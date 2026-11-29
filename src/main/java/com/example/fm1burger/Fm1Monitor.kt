@@ -178,10 +178,12 @@ class Fm1Monitor {
     fun start(dev: AudioDeviceInfo): String? {
         if (on) return null
         val rates = dev.sampleRates
+        // 3.72: as the S button's recording (Recorder.start) opens this input, which is known to give the FM-1's sound:
+        // 48 kHz first for a USB device, the plain MIC source first
         val rate = when {
-            rates.isEmpty() || 44100 in rates -> 44100
-            48000 in rates -> 48000
-            else -> rates.maxOrNull() ?: 44100
+            rates.isEmpty() || 48000 in rates -> 48000
+            44100 in rates -> 44100
+            else -> rates.maxOrNull() ?: 48000
         }
         val chs = dev.channelCounts
         val stereo = chs.isEmpty() || chs.any { it >= 2 }
@@ -192,9 +194,10 @@ class Fm1Monitor {
             return error
         }
         var ar: AudioRecord? = null
-        // the raw input first (no voice processing on it); the plain microphone source where that is not there
+        // 3.72: the plain microphone source first (as the S button's recording does, and that gives the FM-1's sound on the
+        // owner's tablet); 3.54-3.71 tried UNPROCESSED first, which may open and then give only silence over USB
         val sources = if (Build.VERSION.SDK_INT >= 24)
-            intArrayOf(MediaRecorder.AudioSource.UNPROCESSED, MediaRecorder.AudioSource.MIC)
+            intArrayOf(MediaRecorder.AudioSource.MIC, MediaRecorder.AudioSource.UNPROCESSED)
         else intArrayOf(MediaRecorder.AudioSource.MIC)
         for (src in sources) {
             try {
