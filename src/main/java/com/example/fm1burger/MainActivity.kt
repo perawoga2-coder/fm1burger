@@ -446,6 +446,22 @@ class MainActivity : Activity() {
         val barRow = ui.row()
         barRow.gravity = android.view.Gravity.CENTER_VERTICAL
         barRow.setBackgroundColor(Theme.BG)
+        // 3.69: the 5 sections (Home, Sampler, Instruments, Song, Setup) moved up here from the bottom of the screen:
+        // the first thing in the page bar, in front of the page buttons and of Home's VACUUM FM-1
+        val nav = ui.row()
+        nav.setPadding(ui.dp(6), ui.dp(4), ui.dp(2), ui.dp(4))
+        for (k in SECTION_NAMES.indices) {
+            val b = ui.button(SECTION_NAMES[k]) { openSection(k) }
+            b.textSize = 12f
+            b.minHeight = ui.dp(40)
+            b.minimumHeight = ui.dp(40)
+            b.setPadding(ui.dp(10), ui.dp(6), ui.dp(10), ui.dp(6))
+            navBtns.add(b)
+            nav.addView(b, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, ui.dp(40)).also {
+                it.marginEnd = ui.dp(4)
+            })
+        }
+        barRow.addView(nav, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT))
         barRow.addView(tabScroll, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         val hx = ui.row()
         hx.gravity = android.view.Gravity.CENTER_VERTICAL
@@ -495,23 +511,8 @@ class MainActivity : Activity() {
         content.addView(homeFab, fl)
 
         root.addView(content, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
-        homeFab.visibility = View.GONE                   // 3.0: the bottom bar has Home
+        homeFab.visibility = View.GONE                   // 3.0: the section bar has Home (3.69: it is at the top now)
 
-        // ---- the bottom bar: 5 sections ----
-        val line2 = View(this)
-        line2.setBackgroundColor(Theme.LINE)
-        root.addView(line2, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(1)))
-        val nav = ui.row()
-        nav.setBackgroundColor(Theme.PANEL)
-        nav.setPadding(ui.dp(4), ui.dp(4), ui.dp(4), ui.dp(6))
-        for (k in SECTION_NAMES.indices) {
-            val b = ui.button(SECTION_NAMES[k]) { openSection(k) }
-            b.textSize = 12f
-            b.setPadding(ui.dp(2), ui.dp(10), ui.dp(2), ui.dp(10))
-            navBtns.add(b)
-            nav.addView(b, ui.w(1f, 2))
-        }
-        root.addView(nav)
         setContentView(root)
         keepClearOfSystemBars(root)
     }
