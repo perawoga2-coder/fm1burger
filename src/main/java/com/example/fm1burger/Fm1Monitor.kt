@@ -136,6 +136,19 @@ class Fm1Monitor {
     @Volatile var waveW = 0
         private set
 
+    // ---- 3.73: what was opened and what came in, for the box's status line and the monitor (to see why it is silent) ----
+    /** The device, the source, the rate and the channels of the open input ("" when none). */
+    @Volatile var info = ""
+        private set
+    @Volatile var framesTotal = 0L
+        private set
+    /** The biggest sample seen since the input was opened, 0..1 (0.000 for all of it: the input gives only silence). */
+    @Volatile var peakTotal = 0f
+        private set
+
+    /** One line about the open input, for the screen. */
+    fun diag(): String = info + " · " + (framesTotal / 1000) + "k frames · peak " + String.format("%.3f", peakTotal)
+
     // ---- 3.71 EQ AUDIO: three bands on the FM-1's sound while it plays through the app (dB, -12..+12) ----
     @Volatile var eqOn = false
     @Volatile var eqLowDb = 0f
@@ -211,6 +224,8 @@ class Fm1Monitor {
                     .build()
                 if (r.state == AudioRecord.STATE_INITIALIZED) {
                     ar = r
+                    info = "" + dev.productName + " · " + (if (src == MediaRecorder.AudioSource.MIC) "MIC" else "UNPROCESSED") +
+                        " · " + rate + " Hz · " + (if (stereo) 2 else 1) + "ch"
                     break
                 }
                 r.release()
@@ -236,6 +251,8 @@ class Fm1Monitor {
             return error
         }
         inRate = rate
+        framesTotal = 0L
+        peakTotal = 0f
         lastDataNs = 0L
         level = 0f
         error = ""
@@ -326,6 +343,8 @@ class Fm1Monitor {
                 if (abs(m) > abs(swing)) swing = m
             }
             wr = w + fr
+            framesTotal += fr
+            if (pk > peakTotal) peakTotal = pk
             val nowNs = System.nanoTime()
             lastDataNs = nowNs
             val lv = level * 0.93f

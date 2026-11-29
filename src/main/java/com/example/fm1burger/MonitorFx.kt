@@ -365,22 +365,27 @@ class MonitorFx(
         line.color = if (pulse > 0.3f) RED else Color.parseColor("#FF9DF0")
         c.drawPath(path, line)
         line.strokeJoin = Paint.Join.MITER
-        if (!alive) note(c, a, if (mon.error.isNotEmpty()) mon.error else "NO USB AUDIO")
+        if (!alive) note(c, a, if (mon.error.isNotEmpty()) mon.error else "NO USB AUDIO", a.centerY(), RED, 11f)
+        else {
+            // 3.73: what was opened and what came in (the biggest sample "0.000" = the input gives only silence)
+            note(c, a, mon.diag(), a.bottom - dp(46f), DIM, 9f)
+            if (mon.peakTotal == 0f && mon.framesTotal > 20000L) note(c, a, "ONLY SILENCE COMES IN", a.centerY(), RED, 11f)
+        }
     }
 
-    private fun note(c: Canvas, a: RectF, s: String) {
-        text.textSize = dp(11f)
-        text.color = RED
+    private fun note(c: Canvas, a: RectF, s: String, y0: Float, color: Int, size: Float) {
+        text.textSize = dp(size)
+        text.color = color
         text.textAlign = Paint.Align.CENTER
-        // wrapped on the spaces to the width, from the middle of the area
+        // wrapped on the spaces to the width, from y0 down
         val words = s.split(' ')
         var ln = ""
-        var yy = a.centerY()
+        var yy = y0
         for (wd in words) {
             val t = if (ln.isEmpty()) wd else "$ln $wd"
             if (text.measureText(t) > a.width() - dp(8f) && ln.isNotEmpty()) {
                 c.drawText(ln, a.centerX(), yy, text)
-                yy += dp(14f)
+                yy += dp(size + 3f)
                 ln = wd
             } else ln = t
         }

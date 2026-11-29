@@ -150,6 +150,13 @@ class AudioBox(private val a: MainActivity) {
         null
     }
 
+    /** 3.73: the inputs Android sees now (type number: name), to see whether the FM-1's USB audio is there at all. */
+    private fun inputsSeen(): String = try {
+        "Inputs: " + am.getDevices(AudioManager.GET_DEVICES_INPUTS).joinToString(", ") { "" + it.type + ":" + it.productName }
+    } catch (ex: Exception) {
+        ""
+    }
+
     fun setSound(m: Int) {
         if (m == sound && m != BOTH35) return
         if (sound == MERGED && m != MERGED) leaveMerged()
@@ -444,10 +451,10 @@ class AudioBox(private val a: MainActivity) {
             sound == MERGED && !conn -> "MERGED: waiting for the FM-1 (plug it in by USB). Nothing is muted."
             sound == MERGED && (a.recorder.running || e.vocal.on) -> "MERGED paused: the microphone or a recording is using the input. The FM-1 plays by itself."
             sound == MERGED && !mon.on && mon.error.isNotEmpty() -> "MERGED: ${mon.error}. The FM-1 plays by itself."
-            sound == MERGED && !mon.on -> "MERGED: looking for the FM-1's USB audio…"
+            sound == MERGED && !mon.on -> "MERGED: looking for the FM-1's USB audio…  " + inputsSeen()
             sound == MERGED && mon.alive() && muteSent && !muted && System.currentTimeMillis() - lastMuteMs > 400L ->
                 "MERGED: the FM-1 does not answer MUTE (it needs STACK 0.4.1 or newer). You may hear it twice."
-            sound == MERGED && mon.alive() -> "MERGED: the FM-1 plays through the app."
+            sound == MERGED && mon.alive() -> "MERGED: the FM-1 plays through the app.\n" + mon.diag()
             clockDevice && conn && !a.midi.clockActive() -> "MASTER CLOCK DEVICE: no clock from the FM-1 yet."
             else -> note
         }
