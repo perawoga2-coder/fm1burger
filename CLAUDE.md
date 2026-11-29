@@ -44,7 +44,8 @@ work. The package name stays `com.example.fm1burger` so updates install over ear
 4. **Build the APK on GitHub**: run the workflow `build.yml` (workflow_dispatch) on the work branch. It publishes a
    pre-release `v<versionName>` with `burgerstudio-lab-v<version>-debug.apk`.
 5. **Check the APK** before giving the link: download it from the release, then
-   - `keytool -printcert -jarfile <apk>`: SHA256 must be `B7:C6:…:3D:B6` (the Lab line's fixed key), and
+   - the APK's key (see "The signing key" under Known: check the v2 signing block): SHA256 must be `F3:D4:…:EA:44:90`
+     (the Maker Hip release key since 3.66; `B7:C6:…:3D:B6` is the old public key, no longer used), and
    - the version in the manifest must be the new one.
 6. **Give the owner the link** (in a code block, to copy).
 
