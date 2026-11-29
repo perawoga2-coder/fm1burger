@@ -59,6 +59,12 @@ class AudioBox(private val a: MainActivity) {
     var sound = prefs.getInt("sound", SEPARATE).coerceIn(SEPARATE, MERGED)
         private set
 
+    /** 3.71: FM MONITOR is open (set by it): the USB audio is read for the waveform and the meters. */
+    @Volatile var monitorOpen = false
+
+    /** 3.71: EQ AUDIO (set by FM MONITOR): the FM-1's sound plays through the app, with the EQ. Not remembered. */
+    @Volatile var monitorEq = false
+
     private var forced = false                 // BOTH 3.5 set the engine's Output (so leaving it gives it back)
     private var background = false
     private var muteSent = false               // a MUTE ON went out since the last MUTE OFF
@@ -239,7 +245,12 @@ class AudioBox(private val a: MainActivity) {
         // 3.55: the Bluetooth link closed without Android saying so (MidiLink dropped it): looked for again
         if (a.ble.state == BleLink.CONNECTED && !a.midi.isOpen(a.ble.midiId)) a.ble.onMidiGone(a.ble.midiId)
         val mon = a.engine.fm1In
-        if (sound == MERGED && !background) {
+        // 3.71: FM MONITOR open: the USB input is read to be looked at (the waveform, the meters), the FM-1 not muted and
+        // nothing of it in the mix; with EQ AUDIO on it plays through the app like MERGED does (and the FM-1 is muted)
+        val merged = (sound == MERGED || (monitorOpen && monitorEq)) && !background
+        val look = monitorOpen && !merged && !background
+        if (merged || look) {
+            mon.audible = merged
             // the USB input is one thing at a time: a recording or the live voice has it first, and meanwhile the FM-1
             // plays by itself (it is not muted)
             val busy = a.recorder.running || a.engine.vocal.on
@@ -250,7 +261,15 @@ class AudioBox(private val a: MainActivity) {
                 mon.start(dev)
             }
             val now = System.currentTimeMillis()
-            if (mon.alive() && now - lastMuteMs >= 1000L) {      // the FM-1's sound arrives: its own output off, asked every second
+            if (look) {
+                if (muteSent) {                                   // (EQ AUDIO was just switched off: the FM-1 sounds again)
+                    try {
+                        a.sampleLink().mute(false)
+                    } catch (ex: Exception) {
+                    }
+                    muteSent = false
+                }
+            } else if (mon.alive() && now - lastMuteMs >= 1000L) {      // the FM-1's sound arrives: its own output off, asked every second
                 lastMuteMs = now
                 try {
                     a.sampleLink().mute(true)
@@ -261,6 +280,7 @@ class AudioBox(private val a: MainActivity) {
                 leaveMerged()                                    // nothing arrives any more: the FM-1 sounds again
             }
         } else if (mon.on || muteSent) {
+            mon.audible = true
             leaveMerged()
         }
         if (sound == BOTH35 && ticks % 10 == 0 && wiredOut() == null) force35(false)   // (should the callback not come)

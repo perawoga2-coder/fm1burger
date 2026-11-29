@@ -60,6 +60,16 @@ class FmMonitor(private val a: MainActivity) {
         box.setBackgroundColor(Color.BLACK)
         box.keepScreenOn = true                         // (a screen that goes dark is no monitor)
         box.isClickable = true                          // (touches do not go through to the page under it)
+        // 3.71: under the FM-1's picture: the neo-punk frame, the waveform, the meters, the EQ AUDIO button
+        val mon = a.engine.fm1In
+        mon.eqLowDb = 0f
+        mon.eqMidDb = 0f
+        mon.eqHighDb = 0f
+        val fx = MonitorFx(a, mon, { a.audioBox.monitorEq }) { on ->
+            a.audioBox.monitorEq = on
+            mon.eqOn = on
+        }
+        box.addView(fx, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
         box.addView(pv, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
         box.addView(st, FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER))
         val fl = FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, ui.dp(48), Gravity.TOP or Gravity.END)
@@ -78,6 +88,8 @@ class FmMonitor(private val a: MainActivity) {
         scr.onPicture = { pv.changed() }
         scr.onGap = { refresh() }                       // (a frame went missing: the whole screen again)
         a.midi.mirrorListener = { data -> scr.feed(data) }
+        a.audioBox.monitorEq = false
+        a.audioBox.monitorOpen = true                   // 3.71: the USB audio is read to be looked at (AudioBox's ticker starts it)
         openedMs = System.currentTimeMillis()
         lastAskMs = 0L
         lastRefreshMs = 0L
@@ -89,6 +101,9 @@ class FmMonitor(private val a: MainActivity) {
     fun close() {
         val box = overlay ?: return
         main.removeCallbacks(tick)
+        a.audioBox.monitorOpen = false                  // 3.71: the USB audio let go, the FM-1 sounds by itself again
+        a.audioBox.monitorEq = false
+        a.engine.fm1In.eqOn = false
         a.midi.mirrorListener = null
         a.midi.sendSysexFm1(MirrorCodec.request(MirrorCodec.OFF))    // the FM-1 stops sending (it would, in 6 s, anyway)
         screen?.onPicture = null
@@ -153,9 +168,7 @@ class FmMonitor(private val a: MainActivity) {
         private val dst = Rect()
         @Volatile private var dirty = true
 
-        init {
-            setBackgroundColor(Color.BLACK)
-        }
+        // (3.71: no background of its own: the frame and the panels of MonitorFx are drawn under it)
 
         /** The picture changed (any thread): drawn at the next frame of the display. */
         fun changed() {
@@ -170,12 +183,7 @@ class FmMonitor(private val a: MainActivity) {
                 scr.snapshot(buf)
                 bmp.setPixels(buf, 0, MirrorCodec.W, 0, 0, MirrorCodec.W, MirrorCodec.H)
             }
-            val s = minOf(width, height) / MirrorCodec.W.toFloat()
-            val w = (MirrorCodec.W * s).toInt()
-            val h = (MirrorCodec.H * s).toInt()
-            val l = (width - w) / 2
-            val t = (height - h) / 2
-            dst.set(l, t, l + w, t + h)
+            MonitorFx.picture(width, height, dst)
             c.drawBitmap(bmp, src, dst, paint)
         }
     }
