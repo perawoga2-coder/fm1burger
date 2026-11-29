@@ -468,6 +468,10 @@ class MainActivity : Activity() {
             lanes.reset()
             homeScreen.refresh()
         }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, ui.dp(40)).also { it.marginStart = ui.dp(8) })
+        // 3.68: CLEAR ALL: every track's steps and sound off, in one tap (asks first)
+        val clearBtn = ui.button("Clear all") { confirmClearAll() }
+        ui.styleButton(clearBtn, true, Theme.RED)
+        hx.addView(clearBtn, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, ui.dp(40)).also { it.marginStart = ui.dp(8) })
         barRow.addView(hx, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1.3f))
         homeBar = hx
         root.addView(barRow)
@@ -1098,6 +1102,23 @@ class MainActivity : Activity() {
                     .show()
             }
         }.start()
+    }
+
+    /** 3.68: Home's CLEAR ALL: the same clean-up as VACUUM's CLEAR EVERYTHING, asked first. The library is not touched. */
+    private fun confirmClearAll() {
+        AlertDialog.Builder(this)
+            .setTitle("Clear all tracks?")
+            .setMessage("Every lane, pad, bassline, synth, guitar and the song list are cleared: steps off, sounds back to clean, " +
+                "lanes empty. The library's sounds and the recordings kept in Q1–Q6 stay.\n\nThis cannot be undone.")
+            .setPositiveButton("Clear all") { _, _ ->
+                VacuumApply.clearAll(engine, lanes)
+                saveAll()
+                homeScreen.refresh()
+                refreshCurrent()
+                ui.toast("All tracks cleared")
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
     }
 
     private fun confirmEraseFm1(slot: Int, name: String, joined: List<Int>, then: (() -> Unit)?) {
