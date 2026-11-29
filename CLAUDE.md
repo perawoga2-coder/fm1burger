@@ -7,6 +7,13 @@
 
 The owner is Thai, a designer, not a coder, and works on an Android tablet. Answer in Thai, short, step by step.
 
+## The 3 project files (the owner's rule, 30 Nov)
+
+Read `docs/project/2-DEV.md` first (and `3-NEXT.md` when needed). `1-CORE.md` is the settled main structure: do NOT
+read it when working on other parts; open it only when the work needs it. This file and DECISIONS.md stay as the full
+record; read them in full only when truly necessary. At the end of every round update `2-DEV.md`; move something
+into `1-CORE.md` only when the owner says "โอเค".
+
 ## What this is
 
 Burger Studio is an Android groovebox app (Kotlin, about 29 000 lines, no Compose) that plays together with the
