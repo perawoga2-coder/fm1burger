@@ -60,9 +60,6 @@ class FmMonitor(private val a: MainActivity) {
         box.setBackgroundColor(Color.BLACK)
         box.keepScreenOn = true                         // (a screen that goes dark is no monitor)
         box.isClickable = true                          // (touches do not go through to the page under it)
-        // 3.71: under the FM-1's picture: the neo-punk frame, the waveform, the meters (3.74: no EQ AUDIO: it only looks)
-        val fx = MonitorFx(a, a.engine.fm1In)
-        box.addView(fx, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
         box.addView(pv, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
         box.addView(st, FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER))
         val fl = FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, ui.dp(48), Gravity.TOP or Gravity.END)
@@ -81,7 +78,6 @@ class FmMonitor(private val a: MainActivity) {
         scr.onPicture = { pv.changed() }
         scr.onGap = { refresh() }                       // (a frame went missing: the whole screen again)
         a.midi.mirrorListener = { data -> scr.feed(data) }
-        a.audioBox.monitorOpen = true                   // 3.71: the USB audio is read to be looked at (AudioBox's ticker starts it)
         openedMs = System.currentTimeMillis()
         lastAskMs = 0L
         lastRefreshMs = 0L
@@ -93,7 +89,6 @@ class FmMonitor(private val a: MainActivity) {
     fun close() {
         val box = overlay ?: return
         main.removeCallbacks(tick)
-        a.audioBox.monitorOpen = false                  // 3.71: the USB audio let go, the FM-1 sounds by itself again
         a.midi.mirrorListener = null
         a.midi.sendSysexFm1(MirrorCodec.request(MirrorCodec.OFF))    // the FM-1 stops sending (it would, in 6 s, anyway)
         screen?.onPicture = null
@@ -158,7 +153,9 @@ class FmMonitor(private val a: MainActivity) {
         private val dst = Rect()
         @Volatile private var dirty = true
 
-        // (3.71: no background of its own: the frame and the panels of MonitorFx are drawn under it)
+        init {
+            setBackgroundColor(Color.BLACK)
+        }
 
         /** The picture changed (any thread): drawn at the next frame of the display. */
         fun changed() {
@@ -173,7 +170,12 @@ class FmMonitor(private val a: MainActivity) {
                 scr.snapshot(buf)
                 bmp.setPixels(buf, 0, MirrorCodec.W, 0, 0, MirrorCodec.W, MirrorCodec.H)
             }
-            MonitorFx.picture(width, height, dst)
+            val s = minOf(width, height) / MirrorCodec.W.toFloat()
+            val w = (MirrorCodec.W * s).toInt()
+            val h = (MirrorCodec.H * s).toInt()
+            val l = (width - w) / 2
+            val t = (height - h) / 2
+            dst.set(l, t, l + w, t + h)
             c.drawBitmap(bmp, src, dst, paint)
         }
     }
