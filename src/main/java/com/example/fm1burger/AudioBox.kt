@@ -31,10 +31,10 @@ import android.widget.TextView
  *  SOUND          SEPARATE: as always (the app on the tablet's output, the FM-1 on its own speaker).
  *                 BOTH 3.5: the app on the tablet's 3.5 mm jack (the FM-1 on its own jack: two cables to a mixer).
  *                 MERGED IN BURGER: the FM-1's sound comes in over USB audio and plays in the app's mix; the FM-1's
- *                 own output is muted (STACK's MUTE, sent again every second; stack/docs/PROTOCOL.md).
+ *                 own output is NOT muted since 3.78 (the app no longer sends STACK's MUTE).
  *
  * Nothing here can leave the sound dead: a plug that goes sets SOUND back to SEPARATE and the output is opened again;
- * the FM-1 is only muted while its sound really arrives, and unmutes by itself 3 s after the app stops asking.
+ * the app does not mute the FM-1 (3.78).
  */
 class AudioBox(private val a: MainActivity) {
 
@@ -264,7 +264,6 @@ class AudioBox(private val a: MainActivity) {
             } else if (!mon.on && ticks % 20 == 0) {
                 mon.start(dev)
             }
-            val now = System.currentTimeMillis()
             if (look) {
                 if (muteSent) {                                   // (the FM-1 sounds again)
                     try {
@@ -273,16 +272,8 @@ class AudioBox(private val a: MainActivity) {
                     }
                     muteSent = false
                 }
-            } else if (mon.alive() && now - lastMuteMs >= 1000L) {      // the FM-1's sound arrives: its own output off, asked every second
-                lastMuteMs = now
-                try {
-                    a.sampleLink().mute(true)
-                    muteSent = true
-                } catch (ex: Exception) {
-                }
-            } else if (!mon.alive() && muteSent && now - lastMuteMs >= 1000L) {
-                leaveMerged()                                    // nothing arrives any more: the FM-1 sounds again
             }
+            // 3.78: the app no longer sends MUTE: the FM-1 keeps its own output (factory setting) while MERGED plays it too
         } else if (mon.on || muteSent) {
             mon.audible = true
             leaveMerged()
@@ -342,7 +333,6 @@ class AudioBox(private val a: MainActivity) {
         val sl = ui.row()
         sl.addView(led("3.5 PLUG", Theme.YELLOW), ui.w(1f, 2))
         sl.addView(led("USB AUDIO", Theme.BLUE), ui.w(1f, 2))
-        sl.addView(led("FM-1 MUTED", Theme.RED), ui.w(1f, 2))
         face.addView(sl)
 
         // 3.55: the FM-1 over Bluetooth MIDI
@@ -428,8 +418,6 @@ class AudioBox(private val a: MainActivity) {
         leds["CLOCK IN"]?.set(conn && a.midi.clockActive())
         leds["3.5 PLUG"]?.set(wiredOut() != null)
         leds["USB AUDIO"]?.set(mon.alive())
-        val muted = muteSent && ackState == 1 && System.currentTimeMillis() - ackMs < 2500L
-        leds["FM-1 MUTED"]?.set(muted)
         // 3.55: Bluetooth, and the FM-1's keys arriving (kept off the pads: the lamp shows that they come)
         leds["BT"]?.set(a.ble.state == BleLink.CONNECTED)
         val nk = a.midi.fm1Notes
@@ -449,9 +437,7 @@ class AudioBox(private val a: MainActivity) {
             sound == MERGED && (a.recorder.running || e.vocal.on) -> "MERGED paused: the microphone or a recording is using the input. The FM-1 plays by itself."
             sound == MERGED && !mon.on && mon.error.isNotEmpty() -> "MERGED: ${mon.error}. The FM-1 plays by itself."
             sound == MERGED && !mon.on -> "MERGED: looking for the FM-1's USB audio…  " + inputsSeen()
-            sound == MERGED && mon.alive() && muteSent && !muted && System.currentTimeMillis() - lastMuteMs > 400L ->
-                "MERGED: the FM-1 does not answer MUTE (it needs STACK 0.4.1 or newer). You may hear it twice."
-            sound == MERGED && mon.alive() -> "MERGED: the FM-1 plays through the app.\n" + mon.diag()
+            sound == MERGED && mon.alive() -> "MERGED: the FM-1's sound also plays through the app (the FM-1 is not muted).\n" + mon.diag()
             clockDevice && conn && !a.midi.clockActive() -> "MASTER CLOCK DEVICE: no clock from the FM-1 yet."
             else -> note
         }
