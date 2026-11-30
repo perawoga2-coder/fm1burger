@@ -60,15 +60,8 @@ class FmMonitor(private val a: MainActivity) {
         box.setBackgroundColor(Color.BLACK)
         box.keepScreenOn = true                         // (a screen that goes dark is no monitor)
         box.isClickable = true                          // (touches do not go through to the page under it)
-        // 3.71: under the FM-1's picture: the neo-punk frame, the waveform, the meters, the EQ AUDIO button
-        val mon = a.engine.fm1In
-        mon.eqLowDb = 0f
-        mon.eqMidDb = 0f
-        mon.eqHighDb = 0f
-        val fx = MonitorFx(a, mon, { a.audioBox.monitorEq }) { on ->
-            a.audioBox.monitorEq = on
-            mon.eqOn = on
-        }
+        // 3.71: under the FM-1's picture: the neo-punk frame, the waveform, the meters (3.74: no EQ AUDIO: it only looks)
+        val fx = MonitorFx(a, a.engine.fm1In)
         box.addView(fx, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
         box.addView(pv, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
         box.addView(st, FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER))
@@ -88,7 +81,6 @@ class FmMonitor(private val a: MainActivity) {
         scr.onPicture = { pv.changed() }
         scr.onGap = { refresh() }                       // (a frame went missing: the whole screen again)
         a.midi.mirrorListener = { data -> scr.feed(data) }
-        a.audioBox.monitorEq = false
         a.audioBox.monitorOpen = true                   // 3.71: the USB audio is read to be looked at (AudioBox's ticker starts it)
         openedMs = System.currentTimeMillis()
         lastAskMs = 0L
@@ -102,8 +94,6 @@ class FmMonitor(private val a: MainActivity) {
         val box = overlay ?: return
         main.removeCallbacks(tick)
         a.audioBox.monitorOpen = false                  // 3.71: the USB audio let go, the FM-1 sounds by itself again
-        a.audioBox.monitorEq = false
-        a.engine.fm1In.eqOn = false
         a.midi.mirrorListener = null
         a.midi.sendSysexFm1(MirrorCodec.request(MirrorCodec.OFF))    // the FM-1 stops sending (it would, in 6 s, anyway)
         screen?.onPicture = null

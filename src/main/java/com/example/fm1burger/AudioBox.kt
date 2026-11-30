@@ -62,9 +62,6 @@ class AudioBox(private val a: MainActivity) {
     /** 3.71: FM MONITOR is open (set by it): the USB audio is read for the waveform and the meters. */
     @Volatile var monitorOpen = false
 
-    /** 3.71: EQ AUDIO (set by FM MONITOR): the FM-1's sound plays through the app, with the EQ. Not remembered. */
-    @Volatile var monitorEq = false
-
     private var forced = false                 // BOTH 3.5 set the engine's Output (so leaving it gives it back)
     private var background = false
     private var muteSent = false               // a MUTE ON went out since the last MUTE OFF
@@ -253,8 +250,8 @@ class AudioBox(private val a: MainActivity) {
         if (a.ble.state == BleLink.CONNECTED && !a.midi.isOpen(a.ble.midiId)) a.ble.onMidiGone(a.ble.midiId)
         val mon = a.engine.fm1In
         // 3.71: FM MONITOR open: the USB input is read to be looked at (the waveform, the meters), the FM-1 not muted and
-        // nothing of it in the mix; with EQ AUDIO on it plays through the app like MERGED does (and the FM-1 is muted)
-        val merged = (sound == MERGED || (monitorOpen && monitorEq)) && !background
+        // nothing of it in the mix (3.74: the EQ AUDIO button is gone; only SOUND = MERGED plays it through the app)
+        val merged = sound == MERGED && !background
         val look = monitorOpen && !merged && !background
         if (merged || look) {
             mon.audible = merged
@@ -269,7 +266,7 @@ class AudioBox(private val a: MainActivity) {
             }
             val now = System.currentTimeMillis()
             if (look) {
-                if (muteSent) {                                   // (EQ AUDIO was just switched off: the FM-1 sounds again)
+                if (muteSent) {                                   // (the FM-1 sounds again)
                     try {
                         a.sampleLink().mute(false)
                     } catch (ex: Exception) {

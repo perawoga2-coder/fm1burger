@@ -8,7 +8,6 @@ import android.graphics.Path
 import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.Typeface
-import android.view.MotionEvent
 import android.view.View
 import kotlin.math.abs
 import kotlin.math.max
@@ -21,17 +20,14 @@ import kotlin.math.roundToInt
  *
  *   left   the waveform of the FM-1's sound, running down the screen (newest at the top), jumping red on a beat;
  *   right  LEVEL: the two VU meters (peak, with the peak and loudness as numbers in dB), BANDS: how loud LOW / MID / HIGH
- *          are, and the EQ AUDIO button. With EQ AUDIO on, the FM-1's sound plays through the app and the three bands
- *          become sliders (-12..+12 dB) that change the sound itself.
+ *          are. (3.74: no EQ AUDIO button: the FM-1 always sounds by itself and is tuned on the FM-1; this view only looks.)
  *
  * On a tall screen the same parts sit above and below the square. The look is drawn from ordinary shapes of the genre
- * (it copies no picture, logo or character of any film). It only reads [Fm1Monitor]'s values; it writes the EQ values.
+ * (it copies no picture, logo or character of any film). It only reads [Fm1Monitor]'s values.
  */
 class MonitorFx(
     ctx: Context,
     private val mon: Fm1Monitor,
-    private val eqOn: () -> Boolean,
-    private val onEq: (Boolean) -> Unit,
 ) : View(ctx) {
 
     companion object {
@@ -63,10 +59,8 @@ class MonitorFx(
     private val pWave = RectF()
     private val pVu = RectF()
     private val pBands = RectF()
-    private val btn = RectF()
     private val track = Array(3) { RectF() }
     private var panels = false
-    private var activeSlider = -1
 
     private val fill = Paint().apply { style = Paint.Style.FILL; isAntiAlias = true }
     private val line = Paint().apply { style = Paint.Style.STROKE; isAntiAlias = true; strokeCap = Paint.Cap.SQUARE; strokeJoin = Paint.Join.MITER }
@@ -80,7 +74,6 @@ class MonitorFx(
     private var vuTxtR = ""
     private var rmsTxtL = ""
     private var rmsTxtR = ""
-    private val bandTxt = arrayOf("", "", "")
     private val waveCopy = FloatArray(Fm1Monitor.WAVE_N)
 
     override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) {
@@ -95,12 +88,10 @@ class MonitorFx(
             pWave.set(m, m, pic.left - gap, h - m)
             val rl = pic.right + gap
             val rr = w - m
-            val btnH = dp(64f)
             val g = dp(10f)
-            val rest = h - m - top - btnH - g * 2
+            val rest = h - m - top - g
             pVu.set(rl, top, rr, top + rest * 0.48f)
-            pBands.set(rl, pVu.bottom + g, rr, pVu.bottom + g + rest * 0.52f)
-            btn.set(rl, pBands.bottom + g, rr, h - m)
+            pBands.set(rl, pVu.bottom + g, rr, h - m)
         } else {
             panels = pic.top > dp(190f)
             pWave.set(m, top, w - m, pic.top - gap)
@@ -109,67 +100,13 @@ class MonitorFx(
             val total = w - m * 2
             val g = dp(10f)
             pVu.set(m, bt, m + total * 0.36f, bb)
-            pBands.set(pVu.right + g, bt, pVu.right + g + total * 0.38f, bb)
-            btn.set(pBands.right + g, bt, w - m, bb)
+            pBands.set(pVu.right + g, bt, w - m, bb)
         }
         // each band's column (the slider's track and the touch area)
         val inner = RectF(pBands.left + dp(10f), pBands.top + dp(30f), pBands.right - dp(10f), pBands.bottom - dp(28f))
         val cw = inner.width() / 3f
         for (i in 0..2) {
             track[i].set(inner.left + cw * i + cw * 0.5f - dp(5f), inner.top + dp(16f), inner.left + cw * i + cw * 0.5f + dp(5f), inner.bottom)
-        }
-    }
-
-    override fun onTouchEvent(e: MotionEvent): Boolean {
-        if (!panels) return false
-        val x = e.x
-        val y = e.y
-        when (e.actionMasked) {
-            MotionEvent.ACTION_DOWN -> {
-                if (btn.contains(x, y)) {
-                    onEq(!eqOn())
-                    return true
-                }
-                if (eqOn()) {
-                    for (i in 0..2) {
-                        val t = track[i]
-                        if (x >= t.centerX() - t.width() * 3f && x <= t.centerX() + t.width() * 3f && y >= pBands.top && y <= pBands.bottom) {
-                            activeSlider = i
-                            setSlider(i, y)
-                            return true
-                        }
-                    }
-                }
-                return false
-            }
-            MotionEvent.ACTION_MOVE -> if (activeSlider >= 0) {
-                setSlider(activeSlider, y)
-                return true
-            }
-            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> if (activeSlider >= 0) {
-                activeSlider = -1
-                return true
-            }
-        }
-        return false
-    }
-
-    private fun dbOf(i: Int) = when (i) {
-        0 -> mon.eqLowDb
-        1 -> mon.eqMidDb
-        else -> mon.eqHighDb
-    }
-
-    private fun setSlider(i: Int, y: Float) {
-        val t = track[i]
-        var db = 12f - (y - t.top) / t.height() * 24f
-        db = db.coerceIn(-12f, 12f)
-        if (abs(db) < 0.8f) db = 0f                     // (flat is easy to find)
-        db = (db * 2f).roundToInt() / 2f
-        when (i) {
-            0 -> mon.eqLowDb = db
-            1 -> mon.eqMidDb = db
-            else -> mon.eqHighDb = db
         }
     }
 
@@ -189,7 +126,6 @@ class MonitorFx(
             drawWave(c, pulse, alive)
             drawVu(c, alive)
             drawBands(c)
-            drawButton(c, alive)
         }
         drawFrame(c, pulse, beatAge)
         // scan lines over everything under the FM-1's picture (the picture view is drawn above this view)
@@ -213,7 +149,6 @@ class MonitorFx(
         vuTxtR = db(mon.vuR)
         rmsTxtL = db(mon.rmsL)
         rmsTxtR = db(mon.rmsR)
-        for (i in 0..2) bandTxt[i] = signed(dbOf(i))
     }
 
     private fun db(x: Float): String {
@@ -221,7 +156,6 @@ class MonitorFx(
         return if (v <= -90f) "-∞" else String.format("%.1f", v)
     }
 
-    private fun signed(v: Float): String = if (v == 0f) "0" else String.format("%+.1f", v)
 
     private fun drawFrame(c: Canvas, pulse: Float, beatAge: Float) {
         // the cyan ghost: jumps sideways for a moment on each beat
@@ -432,8 +366,7 @@ class MonitorFx(
     }
 
     private fun drawBands(c: Canvas) {
-        val on = eqOn()
-        panel(c, pBands, if (on) "EQ  ·  dB" else "BANDS", on)
+        panel(c, pBands, "BANDS", false)
         val names = arrayOf("LOW", "MID", "HIGH")
         val cols = intArrayOf(RED, PINK, CYAN)
         val vals = floatArrayOf(mon.bandLow, mon.bandMid, mon.bandHigh)
@@ -455,56 +388,7 @@ class MonitorFx(
             text.textSize = dp(10f)
             text.color = DIM
             c.drawText(names[i], cx, pBands.bottom - dp(10f), text)
-            if (on) {
-                // the slider: a line, a mark at 0 dB, the knob
-                line.strokeWidth = dp(1.5f)
-                line.color = Color.argb(160, 255, 255, 255)
-                c.drawLine(cx, top, cx, bottom, line)
-                val ymid = top + (bottom - top) / 2f
-                c.drawLine(cx - dp(14f), ymid, cx + dp(14f), ymid, line)
-                val db = dbOf(i)
-                val ky = top + (12f - db) / 24f * (bottom - top)
-                fill.color = YEL
-                rf.set(cx - dp(16f), ky - dp(7f), cx + dp(16f), ky + dp(7f))
-                c.drawRect(rf, fill)
-                text.textSize = dp(11f)
-                text.color = if (db == 0f) DIM else YEL
-                c.drawText(bandTxt[i], cx, top - dp(5f), text)
-            }
         }
-        text.textAlign = Paint.Align.LEFT
-    }
-
-    private fun drawButton(c: Canvas, alive: Boolean) {
-        val on = eqOn()
-        val cut = dp(12f)
-        path.reset()
-        path.moveTo(btn.left + cut, btn.top)
-        path.lineTo(btn.right, btn.top)
-        path.lineTo(btn.right, btn.bottom - cut)
-        path.lineTo(btn.right - cut, btn.bottom)
-        path.lineTo(btn.left, btn.bottom)
-        path.lineTo(btn.left, btn.top + cut)
-        path.close()
-        fill.color = if (on) YEL else Color.argb(150, 16, 8, 26)
-        c.drawPath(path, fill)
-        line.strokeWidth = dp(2f)
-        line.color = if (on) YEL else PINK
-        c.drawPath(path, line)
-        text.textAlign = Paint.Align.CENTER
-        text.letterSpacing = 0.12f
-        text.textSize = dp(15f)
-        text.color = if (on) Color.BLACK else PINK
-        c.drawText("EQ AUDIO", btn.centerX(), btn.centerY() - dp(1f), text)
-        text.letterSpacing = 0f
-        text.textSize = dp(9f)
-        text.color = if (on) Color.BLACK else DIM
-        val cap = when {
-            !on -> "OFF"
-            alive -> "ON · through Burger"
-            else -> "ON · waiting…"
-        }
-        c.drawText(cap, btn.centerX(), btn.centerY() + dp(16f), text)
         text.textAlign = Paint.Align.LEFT
     }
 }
