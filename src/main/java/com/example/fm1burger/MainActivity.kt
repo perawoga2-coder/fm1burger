@@ -447,16 +447,11 @@ class MainActivity : Activity() {
         tabScroll = HorizontalScrollView(this)
         tabScroll.isHorizontalScrollBarEnabled = false
         tabScroll.setBackgroundColor(Theme.BG)
-        tabScroll.addView(tabRow)
-        segRow = tabRow
-        // 3.23: the page bar's row also holds Home's own line (its name, the version, a short hint, Reset lanes)
-        val barRow = ui.row()
-        barRow.gravity = android.view.Gravity.CENTER_VERTICAL
-        barRow.setBackgroundColor(Theme.BG)
-        // 3.69: the 5 sections (Home, Sampler, Instruments, Song, Setup) moved up here from the bottom of the screen:
-        // the first thing in the page bar, in front of the page buttons and of Home's VACUUM FM-1
+        // 3.79: the 5 sections (Home, Sampler, Instruments, Song, Setup), moved up from the bottom of the screen, sit
+        // in the page bar right after the page buttons (Home: Lanes, Mixer). The page buttons are in segRow (changed per
+        // section in showTab); the section buttons are made once, here
         val nav = ui.row()
-        nav.setPadding(ui.dp(6), ui.dp(4), ui.dp(2), ui.dp(4))
+        nav.setPadding(ui.dp(10), ui.dp(4), ui.dp(2), ui.dp(4))
         for (k in SECTION_NAMES.indices) {
             val b = ui.button(SECTION_NAMES[k]) { openSection(k) }
             b.textSize = 12f
@@ -468,7 +463,16 @@ class MainActivity : Activity() {
                 it.marginEnd = ui.dp(4)
             })
         }
-        barRow.addView(nav, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+        val barItems = ui.row()
+        barItems.gravity = android.view.Gravity.CENTER_VERTICAL
+        barItems.addView(tabRow)
+        barItems.addView(nav)
+        tabScroll.addView(barItems)
+        segRow = tabRow
+        // 3.23: the page bar's row also holds Home's own line (its name, the version, a short hint, Reset lanes)
+        val barRow = ui.row()
+        barRow.gravity = android.view.Gravity.CENTER_VERTICAL
+        barRow.setBackgroundColor(Theme.BG)
         barRow.addView(tabScroll, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         val hx = ui.row()
         hx.gravity = android.view.Gravity.CENTER_VERTICAL
@@ -494,10 +498,6 @@ class MainActivity : Activity() {
             lanes.reset()
             homeScreen.refresh()
         }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, ui.dp(40)).also { it.marginStart = ui.dp(8) })
-        // 3.68: CLEAR ALL: every track's steps and sound off, in one tap (asks first)
-        val clearBtn = ui.button("Clear all") { confirmClearAll() }
-        ui.styleButton(clearBtn, true, Theme.RED)
-        hx.addView(clearBtn, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, ui.dp(40)).also { it.marginStart = ui.dp(8) })
         barRow.addView(hx, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1.3f))
         homeBar = hx
         root.addView(barRow)
@@ -521,7 +521,7 @@ class MainActivity : Activity() {
         content.addView(homeFab, fl)
 
         root.addView(content, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
-        homeFab.visibility = View.GONE                   // 3.0: the section bar has Home (3.69: it is at the top now)
+        homeFab.visibility = View.GONE                   // 3.0: the section buttons have Home
 
         setContentView(root)
         keepClearOfSystemBars(root)
@@ -581,7 +581,7 @@ class MainActivity : Activity() {
                 (tracksScreen.trackBar.parent as? android.view.ViewGroup)?.removeView(tracksScreen.trackBar)
                 segRow.addView(tracksScreen.trackBar, ui.w(0f, 0))
             }
-            tabScroll.visibility = if (SECTIONS[sec].size > 1) View.VISIBLE else View.GONE
+            segRow.visibility = if (SECTIONS[sec].size > 1) View.VISIBLE else View.GONE   // (3.79: the section buttons stay)
         }
         for (k in navBtns.indices) {
             if (k == sec) ui.styleButton(navBtns[k], true, Theme.ACCENT, 14)
@@ -1117,23 +1117,6 @@ class MainActivity : Activity() {
                     .show()
             }
         }.start()
-    }
-
-    /** 3.68: Home's CLEAR ALL: the same clean-up as VACUUM's CLEAR EVERYTHING, asked first. The library is not touched. */
-    private fun confirmClearAll() {
-        AlertDialog.Builder(this)
-            .setTitle("Clear all tracks?")
-            .setMessage("Every lane, pad, bassline, synth, guitar and the song list are cleared: steps off, sounds back to clean, " +
-                "lanes empty. The library's sounds and the recordings kept in Q1–Q6 stay.\n\nThis cannot be undone.")
-            .setPositiveButton("Clear all") { _, _ ->
-                VacuumApply.clearAll(engine, lanes)
-                saveAll()
-                homeScreen.refresh()
-                refreshCurrent()
-                ui.toast("All tracks cleared")
-            }
-            .setNegativeButton("Cancel", null)
-            .show()
     }
 
     private fun confirmEraseFm1(slot: Int, name: String, joined: List<Int>, then: (() -> Unit)?) {
