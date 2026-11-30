@@ -66,6 +66,8 @@ class MainActivity : Activity() {
     lateinit var engine: Engine
     lateinit var recorder: Recorder
     lateinit var midi: MidiLink
+    /** 3.70: FM MONITOR (Home's button): the FM-1's screen over the USB cable. */
+    val fmMonitor by lazy { FmMonitor(this) }
     lateinit var project: Project
     lateinit var flow: RecordFlow
     lateinit var editScreen: EditScreen
@@ -177,6 +179,11 @@ class MainActivity : Activity() {
         audioBox.onForeground()
         handler.removeCallbacks(ticker)
         handler.post(ticker)
+    }
+
+    override fun onStop() {
+        fmMonitor.close()                       // 3.70: the app is out of sight: the FM-1 is told to stop sending its screen
+        super.onStop()
     }
 
     override fun onPause() {
@@ -477,6 +484,9 @@ class MainActivity : Activity() {
         hxText.addView(hxTitle)
         hxText.addView(hxHint)
         hx.addView(hxText, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        // 3.70: the FM-1's own screen, full size, over the USB cable (STACK 4.19-beta or newer)
+        hx.addView(ui.button("FM MONITOR") { fmMonitor.open() },
+            LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, ui.dp(40)).also { it.marginStart = ui.dp(8) })
         // 3.56: the FM-1's whole song (STACK) onto lanes 1 to 8
         hx.addView(ui.button("VACUUM FM-1") { Vacuum(this).start() },
             LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, ui.dp(40)).also { it.marginStart = ui.dp(8) })
@@ -547,6 +557,10 @@ class MainActivity : Activity() {
     @Deprecated("Deprecated in Java")
     @Suppress("DEPRECATION")
     override fun onBackPressed() {
+        if (fmMonitor.isOpen) {                 // 3.70: the FM-1's screen is up: Back closes it, Home is under it
+            fmMonitor.close()
+            return
+        }
         if (cur != TAB_HOME) showTab(TAB_HOME) else super.onBackPressed()
     }
 

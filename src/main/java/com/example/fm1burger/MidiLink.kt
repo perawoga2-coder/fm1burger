@@ -102,6 +102,27 @@ class MidiLink(ctx: Context, private val engine: Engine) {
         return to.isNotEmpty()
     }
 
+    /** 3.70 FM MONITOR: a SysEx of the FM-1's screen (fm1-base's framing: the body starts with 00) arrived, without F0 / F7.
+     * While it is set, such messages go only to it. */
+    @Volatile var mirrorListener: ((ByteArray) -> Unit)? = null
+
+    /** 3.70: one SysEx (body without F0 / F7) to the FM-1s only (a device taken for an FM-1: [markFm1], its name). Other
+     * gear never gets it. Returns false when no FM-1 is connected. */
+    fun sendSysexFm1(body: ByteArray): Boolean {
+        val msg = ByteArray(body.size + 2)
+        msg[0] = 0xF0.toByte()
+        System.arraycopy(body, 0, msg, 1, body.size)
+        msg[msg.size - 1] = 0xF7.toByte()
+        val to = conns.filter { it.fm1 }
+        for (c in to) {
+            try {
+                c.inPort?.send(msg, 0, msg.size)
+            } catch (e: Exception) {
+            }
+        }
+        return to.isNotEmpty()
+    }
+
     /** Pass everything that comes in on to the other devices. */
     @Volatile var thru = false
 
@@ -311,6 +332,13 @@ class MidiLink(ctx: Context, private val engine: Engine) {
                     if (b == 0xF7 || b >= 0x80) {
                         inSx = false
                         if (b == 0xF7) {
+                            val ml = mirrorListener
+                            if (ml != null && sx.size() > 0 && sx.toByteArray()[0].toInt() == 0) {
+                                // 3.70: the FM-1's screen (FM MONITOR): fm1-base's own framing, which starts 00 (STACK's own
+                                // messages start 7D). Only the monitor takes it
+                                try { ml(sx.toByteArray()) } catch (e: Exception) {}
+                                continue
+                            }
                             val l = sysexListener
                             if (l != null) try { l(sx.toByteArray()) } catch (e: Exception) {}
                             continue
