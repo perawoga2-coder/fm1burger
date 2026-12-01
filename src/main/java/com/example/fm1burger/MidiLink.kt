@@ -128,13 +128,23 @@ class MidiLink(ctx: Context, private val engine: Engine) {
     /** Pass everything that comes in on to the other devices. */
     @Volatile var thru = false
 
-    /** 3.80 ROUTE A -> B: the id of the device whose notes / clock / Start / Stop go on, and the one they go to (-1: none).
-     * One way only; SysEx (the FM-1's screen, its sample protocol) is never passed on. */
-    @Volatile var routeFrom = -1
-    @Volatile var routeTo = -1
+    /** 3.81 HUB: a role per connected device (by id). 0 OFF, 1 MOTHER (leads: only one), 2 THRU, 3 SLAVE.
+     * What the MOTHER sends goes on to every THRU and SLAVE; what a THRU sends goes on to every SLAVE (no way back, so no loop).
+     * Notes, Clock, Start, Stop and the rest of the short messages; SysEx (the FM-1's screen, its sample protocol) never. */
+    private val roles = java.util.concurrent.ConcurrentHashMap<Int, Int>()
 
-    /** 3.80: the connected devices in the order they were connected, for the ROUTE menu. Two FM-1s have the same name, so the
-     * name gets " #1", " #2" when it repeats. Pairs of (id, shown name). */
+    fun roleOf(id: Int): Int = roles[id] ?: 0
+
+    /** Sets a role; a new MOTHER takes the place of the old one (which goes OFF). */
+    fun setRole(id: Int, role: Int) {
+        if (role == 1) for (k in roles.keys.toList()) if (roles[k] == 1) roles.remove(k)
+        if (role == 0) roles.remove(id) else roles[id] = role
+    }
+
+    fun roleName(r: Int): String = when (r) { 1 -> "MOTHER"; 2 -> "THRU"; 3 -> "SLAVE"; else -> "OFF" }
+
+    /** The connected devices in the order they were connected. Two FM-1s have the same name, so the name gets " #1", " #2"
+     * when it repeats. Pairs of (id, shown name). */
     fun routeChoices(): List<Pair<Int, String>> {
         val list = conns.toList()
         return list.map { c ->
@@ -144,20 +154,24 @@ class MidiLink(ctx: Context, private val engine: Engine) {
     }
 
     fun routeText(): String {
-        val ch = routeChoices()
-        val a = ch.firstOrNull { it.first == routeFrom }
-        val b = ch.firstOrNull { it.first == routeTo }
-        return if (a != null && b != null) a.second + " → " + b.second else "OFF"
+        val on = routeChoices().filter { roleOf(it.first) != 0 }
+        return if (on.isEmpty()) "OFF" else on.joinToString(", ") { it.second + " " + roleName(roleOf(it.first)) }
     }
 
     fun clearRoute() {
-        routeFrom = -1
-        routeTo = -1
+        roles.clear()
+    }
+
+    companion object {
+        /** True when a device with role [to] gets what a device of role [from] sends (1 MOTHER, 2 THRU, 3 SLAVE). */
+        fun routeGoes(from: Int, to: Int): Boolean = (from == 1 && (to == 2 || to == 3)) || (from == 2 && to == 3)
     }
 
     /** Passes the messages of [msg] on to the route's target, leaving out every SysEx. */
     private fun routeOn(c: Conn, msg: ByteArray, offset: Int, count: Int) {
-        val to = conns.firstOrNull { it.id == routeTo } ?: return
+        val mine = roleOf(c.id)
+        val targets = conns.filter { it.id != c.id && routeGoes(mine, roleOf(it.id)) }
+        if (targets.isEmpty()) return
         val out = ByteArray(count)
         var n = 0
         var sx = c.routeSx
@@ -183,9 +197,11 @@ class MidiLink(ctx: Context, private val engine: Engine) {
         }
         c.routeSx = sx
         if (n == 0) return
-        try {
-            to.inPort?.send(out, 0, n)
-        } catch (e: Exception) {
+        for (to in targets) {
+            try {
+                to.inPort?.send(out, 0, n)
+            } catch (e: Exception) {
+            }
         }
     }
 
@@ -272,7 +288,7 @@ class MidiLink(ctx: Context, private val engine: Engine) {
         val c = conns.firstOrNull { it.id == id } ?: return
         conns.remove(c)
         if (clockSource == id) clockSource = -1
-        if (routeFrom == id || routeTo == id) clearRoute()
+        roles.remove(id)
         closeConn(c)
     }
 
@@ -378,7 +394,7 @@ class MidiLink(ctx: Context, private val engine: Engine) {
         override fun onSend(msg: ByteArray, offset: Int, count: Int, timestamp: Long) {
             val now = System.nanoTime()
             if (thru) sendAll(msg, offset, count, c)
-            if (routeFrom == c.id && routeTo != c.id) routeOn(c, msg, offset, count)
+            if (roleOf(c.id) in 1..2) routeOn(c, msg, offset, count)
             var i = offset
             val end = offset + count
             while (i < end) {

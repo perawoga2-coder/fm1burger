@@ -390,6 +390,10 @@ fun main(args: Array<String>) {
         tmp.deleteRecursively()
     }
 
+    check(MidiLink.routeGoes(1, 2) && MidiLink.routeGoes(1, 3) && MidiLink.routeGoes(2, 3), "3.81 HUB: MOTHER goes to THRU and SLAVE, THRU to SLAVE")
+    check(!MidiLink.routeGoes(3, 1) && !MidiLink.routeGoes(3, 2) && !MidiLink.routeGoes(2, 1) && !MidiLink.routeGoes(2, 2) &&
+        !MidiLink.routeGoes(1, 1) && !MidiLink.routeGoes(0, 3) && !MidiLink.routeGoes(1, 0), "3.81 HUB: no way back, no loop, OFF gets nothing")
+
     println(if (bad == 0) "ALL OK" else "$bad FAILED")
     if (bad != 0) System.exit(1)
 }

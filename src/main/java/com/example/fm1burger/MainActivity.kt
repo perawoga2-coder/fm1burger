@@ -1346,7 +1346,7 @@ class MainActivity : Activity() {
             "MIDI Thru (pass incoming MIDI on to the other devices): " + (if (midi.thru) "ON" else "OFF"),
             "Disconnect all MIDI devices",
             "AUDIO BOX: master clock and sound switches for the FM-1…",
-            "ROUTE A → B (one way: notes, clock, Start, Stop): " + midi.routeText()
+            "HUB (MOTHER / THRU / SLAVE per device: notes, clock, Start, Stop): " + midi.routeText()
         )
         AlertDialog.Builder(this)
             .setTitle("MIDI sync (now: $now)")
@@ -1383,31 +1383,32 @@ class MainActivity : Activity() {
             .show()
     }
 
-    /** 3.80 ROUTE A -> B: what device A plays (notes, Clock, Start, Stop) goes on to device B, one way. Never SysEx. */
+    /** 3.81 HUB: pick a role for each connected device: MOTHER (leads), THRU, SLAVE or OFF. Never SysEx. */
     private fun routeMenu() {
         val ch = midi.routeChoices()
         if (ch.size < 2) {
-            ui.toast("ROUTE needs two MIDI devices connected (a powered USB hub works). An FM-1 set to MOTHER (GLO page 2) holds its USB port itself: the tablet cannot see it. Set it to SLAVE.")
+            ui.toast("HUB needs two or more MIDI devices connected (a powered USB hub works). An FM-1 set to MOTHER (GLO page 2) holds its USB port itself: the tablet cannot see it. Set it to SLAVE.")
             return
         }
-        val on = midi.routeFrom >= 0
-        val first = if (on) arrayOf("Route off (now: ${midi.routeText()})") + ch.map { "From: " + it.second } else ch.map { "From: " + it.second }.toTypedArray()
+        val items = Array(ch.size + 1) { i ->
+            if (i < ch.size) ch[i].second + ": " + midi.roleName(midi.roleOf(ch[i].first)) else "All OFF"
+        }
         AlertDialog.Builder(this)
-            .setTitle("ROUTE: from which device?")
-            .setItems(first) { _, w ->
-                if (on && w == 0) {
+            .setTitle("HUB: " + midi.routeText())
+            .setItems(items) { _, w ->
+                if (w == ch.size) {
                     midi.clearRoute()
-                    ui.toast("Route off")
+                    ui.toast("HUB off")
                     return@setItems
                 }
-                val a = ch[if (on) w - 1 else w]
-                val rest = ch.filter { it.first != a.first }
+                val d = ch[w]
+                val roles = arrayOf("OFF", "MOTHER (leads, only one)", "THRU (passes MOTHER on to the SLAVEs)", "SLAVE (follows)")
                 AlertDialog.Builder(this)
-                    .setTitle("ROUTE: ${a.second} → which device?")
-                    .setItems(Array(rest.size) { "To: " + rest[it].second }) { _, w2 ->
-                        midi.routeFrom = a.first
-                        midi.routeTo = rest[w2].first
-                        ui.toast("Route: ${midi.routeText()}" + if (syncState == 1) " · LEAD also sends the app's clock to both: use FOLLOW or Sync off" else "")
+                    .setTitle("${d.second} is…")
+                    .setItems(roles) { _, r ->
+                        midi.setRole(d.first, r)
+                        ui.toast("HUB: " + midi.routeText() + if (syncState == 1) " · LEAD also sends the app's clock to every device: use FOLLOW or Sync off" else "")
+                        routeMenu()
                     }
                     .show()
             }
