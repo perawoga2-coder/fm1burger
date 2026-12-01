@@ -30,6 +30,8 @@ class MidiLink(ctx: Context, private val engine: Engine) {
         val rx = Rx(this)
         /** 3.55: an FM-1 (STACK): its keys' notes do not play the app's drum pads (they sound on the FM-1 itself). */
         @Volatile var fm1 = isFm1Name(name)
+        /** 3.80: inside a SysEx that [routeOn] is leaving out (a long one can come in pieces). */
+        var routeSx = false
     }
 
     /** 3.55: a device's name says it is an FM-1 (STACK, or the Burger Studio / Felucca firmware). */
@@ -126,6 +128,67 @@ class MidiLink(ctx: Context, private val engine: Engine) {
     /** Pass everything that comes in on to the other devices. */
     @Volatile var thru = false
 
+    /** 3.80 ROUTE A -> B: the id of the device whose notes / clock / Start / Stop go on, and the one they go to (-1: none).
+     * One way only; SysEx (the FM-1's screen, its sample protocol) is never passed on. */
+    @Volatile var routeFrom = -1
+    @Volatile var routeTo = -1
+
+    /** 3.80: the connected devices in the order they were connected, for the ROUTE menu. Two FM-1s have the same name, so the
+     * name gets " #1", " #2" when it repeats. Pairs of (id, shown name). */
+    fun routeChoices(): List<Pair<Int, String>> {
+        val list = conns.toList()
+        return list.map { c ->
+            val same = list.filter { it.name == c.name }
+            c.id to (if (same.size > 1) c.name + " #" + (same.indexOf(c) + 1) else c.name)
+        }
+    }
+
+    fun routeText(): String {
+        val ch = routeChoices()
+        val a = ch.firstOrNull { it.first == routeFrom }
+        val b = ch.firstOrNull { it.first == routeTo }
+        return if (a != null && b != null) a.second + " → " + b.second else "OFF"
+    }
+
+    fun clearRoute() {
+        routeFrom = -1
+        routeTo = -1
+    }
+
+    /** Passes the messages of [msg] on to the route's target, leaving out every SysEx. */
+    private fun routeOn(c: Conn, msg: ByteArray, offset: Int, count: Int) {
+        val to = conns.firstOrNull { it.id == routeTo } ?: return
+        val out = ByteArray(count)
+        var n = 0
+        var sx = c.routeSx
+        for (i in offset until offset + count) {
+            val b = msg[i].toInt() and 0xFF
+            if (b >= 0xF8) {
+                out[n++] = msg[i]               // realtime: also inside a SysEx
+                continue
+            }
+            if (b == 0xF0) {
+                sx = true
+                continue
+            }
+            if (b == 0xF7) {
+                sx = false
+                continue
+            }
+            if (sx) {
+                if (b < 0x80) continue            // SysEx data
+                sx = false                        // a new status: the SysEx is over
+            }
+            out[n++] = msg[i]
+        }
+        c.routeSx = sx
+        if (n == 0) return
+        try {
+            to.inPort?.send(out, 0, n)
+        } catch (e: Exception) {
+        }
+    }
+
     @Volatile var lastClockNs = 0L
     @Volatile var clockCount = 0L
     /** The device the clock is followed from (the first that sends one), or -1. */
@@ -209,6 +272,7 @@ class MidiLink(ctx: Context, private val engine: Engine) {
         val c = conns.firstOrNull { it.id == id } ?: return
         conns.remove(c)
         if (clockSource == id) clockSource = -1
+        if (routeFrom == id || routeTo == id) clearRoute()
         closeConn(c)
     }
 
@@ -237,6 +301,7 @@ class MidiLink(ctx: Context, private val engine: Engine) {
         val all = conns.toList()
         conns.clear()
         clockSource = -1
+        clearRoute()
         for (c in all) closeConn(c)
     }
 
@@ -313,6 +378,7 @@ class MidiLink(ctx: Context, private val engine: Engine) {
         override fun onSend(msg: ByteArray, offset: Int, count: Int, timestamp: Long) {
             val now = System.nanoTime()
             if (thru) sendAll(msg, offset, count, c)
+            if (routeFrom == c.id && routeTo != c.id) routeOn(c, msg, offset, count)
             var i = offset
             val end = offset + count
             while (i < end) {
