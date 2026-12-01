@@ -14,8 +14,8 @@ android {
         applicationId = "com.makerhip.burgerstudio.lab"
         minSdk = 23
         targetSdk = 36                                // 3.67: Google Play asks new apps for Android 16
-        versionCode = 111
-        versionName = "3.81-lab"
+        versionCode = 112
+        versionName = "3.82-lab"
     }
 
     // 3.66: every build is signed with the Maker Hip release key (below), the debug build too. (The old fixed debug

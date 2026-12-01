@@ -259,6 +259,9 @@ class Engine {
     /** 3.54: the FM-1's USB audio played in the mix (the audio box's MERGED IN BURGER). */
     val fm1In = Fm1Monitor()
 
+    /** 3.82: more USB audio inputs on a hub (a second and third FM-1), played in the mix next to [fm1In]. */
+    val hubIn = Array(3) { Fm1Monitor() }
+
     /** 3.54: the id of the Output chosen (Mixer, or the audio box), or -1 for the system's own choice. */
     fun outputId(): Int = outDevice?.id ?: -1
 
@@ -1306,6 +1309,13 @@ class Engine {
                     fm1In.render()
                     l += fm1In.outL
                     r += fm1In.outR
+                }
+                for (h in hubIn) {                 // 3.82: the other USB audio inputs of a hub, summed in
+                    if (h.on) {
+                        h.render()
+                        l += h.outL
+                        r += h.outR
+                    }
                 }
                 if (stemOn) {
                     stemBuf[ST][f2] = pm * mv; stemBuf[ST][f2 + 1] = pm * mv
