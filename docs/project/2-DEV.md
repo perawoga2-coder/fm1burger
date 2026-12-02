@@ -50,6 +50,12 @@
 - รุ่นก่อน 3.70-lab (versionCode 100): FM MONITOR — จอของ FM-1 บนแท็บเล็ต (คู่กับ STACK 4.19)
 
 ## กำลังทำรอบนี้
+- แก้ปัญหาแหล่งเสียงและการส่งออก (commit 979238c, 2 ธ.ค.):
+  - Engine: แยกบัสอัดเป็น 3 เส้น — recOut (Part: ไม่มี clip/layers, preview, keys), mixFout (Mix: ไม่มี preview, keys), out/fout (ลำโพง: ครบทุกอย่าง) ใช้ limiter gain ตัวเดียวกัน; feedRec กับ mixRec หยุดตอน pause (ไม่อัดความเงียบ)
+  - RecordFlow: หยุด VocalChannel ก่อนเริ่ม Recorder (ป้องกัน AudioRecord ชิงไมค์กัน); เปิดกลับหลังจบ/ล้มเหลว
+  - Recorder: fm1Input() ไม่ fallback ไป 3.5mm headset อีก (ป้องกันปุ่ม S ใช้ไมค์หูฟังแทน FM-1)
+  - DrumKit: ใช้ Cfg.SR แทนค่าซ้ำ
+  - ยังไม่ได้คอมไพล์/ลอง (Maven ถูกบล็อก) รอ GitHub build
 - รอเจ้าของลอง 3.71 บนแท็บเล็ต: (1) เปิด FM MONITOR เห็นเวฟฟอร์ม/VU ขยับตามเสียง FM-1 (2) กด EQ AUDIO เสียงเข้า Burger และลากสไลเดอร์แล้วเสียงเปลี่ยน (3) ปิด EQ AUDIO / ออก แล้ว FM-1 กลับมาดังเอง
 - ถ้าไม่มีเสียง USB (จอขึ้น NO USB AUDIO) ดูข้อความ error ที่แผง WAVE (เช่นต้องอนุญาตไมค์)
 
