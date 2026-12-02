@@ -348,6 +348,8 @@ class RecordFlow(private val a: MainActivity) {
             .show()
     }
 
+    private var vocalWasOn = false
+
     private fun begin(
         ti: Int,
         dev: AudioDeviceInfo?,
@@ -362,6 +364,9 @@ class RecordFlow(private val a: MainActivity) {
             askPermission()
             return
         }
+        // pause the live vocal mic so it does not fight for the microphone
+        vocalWasOn = a.engine.vocal.on
+        if (vocalWasOn) a.engine.vocal.stop()
         recTrack = ti
         recLabel = base
         recMax = maxSec
@@ -380,6 +385,7 @@ class RecordFlow(private val a: MainActivity) {
         }
         if (err != null) {
             recTrack = -1
+            if (vocalWasOn) { vocalWasOn = false; a.engine.vocal.start() }
             problem("Cannot start recording", err)
             return
         }
@@ -434,6 +440,11 @@ class RecordFlow(private val a: MainActivity) {
         recDialog = null
         recTrack = -1
         if (note >= 0) a.midi.noteOff(note)
+        // restore the live vocal mic if it was on before recording
+        if (vocalWasOn) {
+            vocalWasOn = false
+            a.engine.vocal.start()
+        }
         if (discard) {
             discard = false
             a.ui.toast("Thrown away")

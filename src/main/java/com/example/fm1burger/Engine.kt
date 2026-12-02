@@ -176,6 +176,10 @@ class Engine {
 
     /** The final mix of the last block as floats (before 16 bit), for the 24 bit / float recorder. */
     private val fout = FloatArray(BLOCK * 2)
+    /** Mix recording bus: everything except preview and keys. */
+    private val mixFout = FloatArray(BLOCK * 2)
+    /** Part recording bus: no clip/layers, no preview, no keys. */
+    private val recOut = ShortArray(BLOCK * 2)
     private val tb = FloatArray(Cfg.TRACKS)
 
     @Volatile private var outDevice: AudioDeviceInfo? = null
@@ -1336,6 +1340,11 @@ class Engine {
                     if (cue[CUE_RIFF]) { cl += gF * 0.55f; cr += gF * 0.9f }
                     if (cue[CUE_SONG]) { cl += bank.outL * gRest; cr += bank.outR * gRest }
                 }
+                // save l/r before preview and keys for the recording buses
+                val mixL = l                       // everything except preview and keys
+                val mixR = r
+                val clipCL = bank.outL * gRest     // the clip/layers contribution
+                val clipCR = bank.outR * gRest
                 val pr = renderPad(preview) * 0.8f
                 l += pr
                 r += pr
@@ -1382,16 +1391,26 @@ class Engine {
                 if (ar > mpk) mpk = ar
                 fout[f * 2] = l
                 fout[f * 2 + 1] = r
+                // recording buses: apply the same limiter gain, without preview/keys
+                val mxl = softClip(mixL * mv * lg)
+                val mxr = softClip(mixR * mv * lg)
+                mixFout[f2] = mxl
+                mixFout[f2 + 1] = mxr
+                // Part recording: also without clip/layers
+                val rl = softClip((mixL - clipCL) * mv * lg)
+                val rr = softClip((mixR - clipCR) * mv * lg)
+                recOut[f2] = (rl * 32767f).toInt().coerceIn(-32768, 32767).toShort()
+                recOut[f2 + 1] = (rr * 32767f).toInt().coerceIn(-32768, 32767).toShort()
                 val gb = grabBuf
                 if (gb != null && grabPos < gb.size) gb[grabPos++] = softClip(preMono)
                 out[f * 2] = (l * 32767f).toInt().coerceIn(-32768, 32767).toShort()
                 out[f * 2 + 1] = (r * 32767f).toInt().coerceIn(-32768, 32767).toShort()
             }
 
-            // PREPARE playback stays out of the recordings
-            if (prepare < 0 || !playing) {
-                bank.feedRec(out)
-                if (gate and 1 != 0) mixRec.feed(fout)
+            // PREPARE playback and pause stay out of the recordings
+            if ((prepare < 0 || !playing) && !paused) {
+                bank.feedRec(recOut)
+                if (gate and 1 != 0) mixRec.feed(mixFout)
                 if (stemOn) {
                     for (k in stemBuf.indices) {
                         val b = stemBuf[k]

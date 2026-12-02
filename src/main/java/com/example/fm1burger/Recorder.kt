@@ -57,13 +57,13 @@ class Recorder(ctx: Context) {
             ?: l.firstOrNull { it.type == AudioDeviceInfo.TYPE_BUILTIN_MIC }
     }
 
-    /** The input for the S button: the FM-1 over USB, or a line / 3.5 mm cable. */
+    /** The input for the S button: the FM-1 over USB, or a line in cable.
+     *  Does NOT fall back to a 3.5 mm headset mic — that is for the R button (voice). */
     fun fm1Input(): AudioDeviceInfo? {
         val l = inputs()
         return l.firstOrNull { it.type == AudioDeviceInfo.TYPE_USB_DEVICE }
             ?: l.firstOrNull { it.type == AudioDeviceInfo.TYPE_USB_HEADSET }
             ?: l.firstOrNull { it.type == AudioDeviceInfo.TYPE_LINE_ANALOG }
-            ?: l.firstOrNull { it.type == AudioDeviceInfo.TYPE_WIRED_HEADSET }
     }
 
     fun isUsbLike(d: AudioDeviceInfo): Boolean =

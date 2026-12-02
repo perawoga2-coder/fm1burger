@@ -14,7 +14,7 @@ import kotlin.math.tanh
  */
 object DrumKit {
 
-    private const val SR = 44100
+    private const val SR = Cfg.SR
     private val TAU = (2.0 * PI).toFloat()
 
     val names = listOf(
