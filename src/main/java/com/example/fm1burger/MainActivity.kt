@@ -561,7 +561,7 @@ class MainActivity : Activity() {
     @Suppress("DEPRECATION")
     override fun onBackPressed() {
         if (fmMonitor.isOpen) {                 // 3.70: the FM-1's screen is up: Back closes it, Home is under it
-            fmMonitor.close()
+            fmMonitor.back()                    // 3.84: a screen shown full size goes back among the others first
             return
         }
         if (cur != TAB_HOME) showTab(TAB_HOME) else super.onBackPressed()

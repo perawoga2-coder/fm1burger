@@ -1,6 +1,7 @@
 package com.example.fm1burger
 
 import android.app.AlertDialog
+import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
@@ -8,10 +9,17 @@ import android.graphics.Paint
 import android.graphics.Rect
 import android.os.Handler
 import android.os.Looper
+import android.text.Layout
+import android.text.StaticLayout
+import android.text.TextPaint
+import android.text.TextUtils
+import android.util.TypedValue
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
 import android.widget.FrameLayout
 import android.widget.TextView
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * 3.70 FM MONITOR: Home's button shows the FM-1's own screen, full size on the tablet, over the USB cable. It needs STACK
@@ -21,19 +29,38 @@ import android.widget.TextView
  *
  * The FM-1 keeps sending only while it is asked again every few seconds (it goes quiet by itself when the app stops, is
  * closed or the cable is pulled). Nothing is written to the FM-1 and nothing on it changes.
+ *
+ * 3.84: every FM-1 on the hub shows its own screen at the same time, up to four (MonitorGrid.kt: one has the whole display,
+ * two share it, three or four a 2 x 2). Each screen has its own decoder, asked on its own port, and a name on top (with its
+ * HUB role when it has one). A tap on a screen shows it full size and asks the others to stop; a tap again (or Back) brings
+ * them all back. FM-1s that are plugged in or pulled out while FM MONITOR is open come and go by themselves.
  */
 class FmMonitor(private val a: MainActivity) {
 
     private val main = Handler(Looper.getMainLooper())
     private var overlay: FrameLayout? = null
-    private var view: PictureView? = null
+    @Volatile private var view: TilesView? = null
     private var status: TextView? = null
-    private var screen: MirrorScreen? = null
-    private var openedMs = 0L
-    private var lastAskMs = 0L
-    private var lastRefreshMs = 0L
+
+    /** The screens by device id (the MIDI thread looks the sender up here) and in the order the devices were connected. */
+    private val byId = ConcurrentHashMap<Int, Tile>()
+    private val tiles = ArrayList<Tile>()
+    private var expanded: Tile? = null
+    private var more = 0                                // FM-1s beyond the four shown
 
     val isOpen: Boolean get() = overlay != null
+
+    /** One FM-1's screen. */
+    private class Tile(val id: Int, var name: String, val openedMs: Long) {
+        val scr = MirrorScreen()
+        val bmp: Bitmap = Bitmap.createBitmap(MirrorCodec.W, MirrorCodec.H, Bitmap.Config.ARGB_8888)
+        val buf = IntArray(MirrorCodec.W * MirrorCodec.H)
+        @Volatile var dirty = true
+        @Volatile var lastAskMs = 0L
+        @Volatile var lastRefreshMs = 0L
+        var label = name                                // name and HUB role, as shown
+        var msg = ""                                    // what is the matter, "" when fine
+    }
 
     fun open() {
         if (overlay != null) return
@@ -44,9 +71,7 @@ class FmMonitor(private val a: MainActivity) {
             return
         }
         val ui = a.ui
-        val scr = MirrorScreen()
-        screen = scr
-        val pv = PictureView(a, scr)
+        val pv = TilesView(a)
         view = pv
         val st = ui.text("", 14f, Theme.TEXT, true)
         st.gravity = Gravity.CENTER
@@ -75,24 +100,23 @@ class FmMonitor(private val a: MainActivity) {
         overlay = box
         a.addContentView(box, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
         box.requestApplyInsets()
-        scr.onPicture = { pv.changed() }
-        scr.onGap = { refresh() }                       // (a frame went missing: the whole screen again)
-        a.midi.mirrorListener = { data -> scr.feed(data) }
-        openedMs = System.currentTimeMillis()
-        lastAskMs = 0L
-        lastRefreshMs = 0L
-        say("Asking the FM-1 for its screen…")
-        ask(MirrorCodec.REFRESH)
-        main.postDelayed(tick, 500)
+        a.midi.mirrorListener = { id, data -> byId[id]?.scr?.feed(data) }
+        expanded = null
+        tick.run()                                      // the FM-1s found and asked now, then twice a second
     }
 
     fun close() {
         val box = overlay ?: return
         main.removeCallbacks(tick)
         a.midi.mirrorListener = null
-        a.midi.sendSysexFm1(MirrorCodec.request(MirrorCodec.OFF))    // the FM-1 stops sending (it would, in 6 s, anyway)
-        screen?.onPicture = null
-        screen?.onGap = null
+        a.midi.sendSysexFm1(MirrorCodec.request(MirrorCodec.OFF))    // the FM-1s stop sending (they would, in 6 s, anyway)
+        for (t in tiles) {
+            t.scr.onPicture = null
+            t.scr.onGap = null
+        }
+        tiles.clear()
+        byId.clear()
+        expanded = null
         try {
             (box.parent as? android.view.ViewGroup)?.removeView(box)
         } catch (e: Exception) {
@@ -100,83 +124,220 @@ class FmMonitor(private val a: MainActivity) {
         overlay = null
         view = null
         status = null
-        screen = null
     }
 
-    private fun ask(op: Int) {
-        lastAskMs = System.currentTimeMillis()
-        a.midi.sendSysexFm1(MirrorCodec.request(op))
+    /** The phone's Back: a screen shown full size goes back among the others first, then FM MONITOR closes. */
+    fun back() {
+        if (expanded != null) collapse() else close()
     }
 
-    /** The whole screen again (a frame was lost or damaged), at most 3 times a second. */
-    private fun refresh() {
+    private fun ask(t: Tile, op: Int) {
+        t.lastAskMs = System.currentTimeMillis()
+        a.midi.sendSysexFm1To(t.id, MirrorCodec.request(op))
+    }
+
+    /** One screen again whole (a frame was lost or damaged), at most 3 times a second. */
+    private fun refresh(t: Tile) {
         val now = System.currentTimeMillis()
-        if (now - lastRefreshMs < 300L) return
-        lastRefreshMs = now
-        screen?.resync()
-        ask(MirrorCodec.REFRESH)
+        if (now - t.lastRefreshMs < 300L) return
+        t.lastRefreshMs = now
+        t.scr.resync()
+        ask(t, MirrorCodec.REFRESH)
+    }
+
+    /** A tap on a screen: it alone is shown (full size), the others are told to stop. */
+    private fun expand(t: Tile) {
+        expanded = t
+        for (o in tiles) if (o !== t) a.midi.sendSysexFm1To(o.id, MirrorCodec.request(MirrorCodec.OFF))
+        view?.invalidate()
+    }
+
+    /** All the screens back: each is asked for the whole picture again. */
+    private fun collapse() {
+        expanded = null
+        for (t in tiles) {
+            t.scr.resync()
+            ask(t, MirrorCodec.REFRESH)
+        }
+        view?.invalidate()
+    }
+
+    /** The screens on show now: the one shown full size, else all. */
+    private fun shown(): List<Tile> = expanded?.let { listOf(it) } ?: tiles.toList()
+
+    /** The connected FM-1s (up to four) against the screens: new ones get a screen, those pulled out lose theirs. */
+    private fun syncTiles(now: Long) {
+        val all = a.midi.fm1Devices()
+        val want = all.take(MonitorGrid.MAX)
+        var changed = more != all.size - want.size
+        more = all.size - want.size
+        val iter = tiles.iterator()
+        while (iter.hasNext()) {
+            val t = iter.next()
+            val w = want.firstOrNull { p -> p.first == t.id }
+            if (w == null) {
+                iter.remove()
+                byId.remove(t.id)
+                t.scr.onPicture = null
+                t.scr.onGap = null
+                if (expanded === t) expanded = null
+                changed = true
+            } else if (t.name != w.second) {
+                t.name = w.second
+            }
+        }
+        for (w in want) {
+            if (byId[w.first] != null) continue
+            val t = Tile(w.first, w.second, now)
+            t.scr.onPicture = {
+                t.dirty = true
+                view?.postInvalidateOnAnimation()
+            }
+            t.scr.onGap = { refresh(t) }                // (a frame went missing: the whole screen again)
+            tiles.add(t)
+            byId[t.id] = t
+            changed = true
+        }
+        for (t in tiles) {
+            val r = a.midi.roleOf(t.id)
+            val l = if (r != 0) t.name + "  ·  " + a.midi.roleName(r) else t.name
+            if (l != t.label) {
+                t.label = l
+                changed = true
+            }
+        }
+        if (changed) view?.postInvalidateOnAnimation()
     }
 
     private fun say(s: String) {
         main.post { status?.let { it.text = s; it.visibility = if (s.isEmpty()) View.GONE else View.VISIBLE } }
     }
 
-    /** Twice a second: asked again every 2 s (the FM-1 stops after 6 s of silence), and what is the matter said. */
+    /** What is the matter with one screen, "" when it is fine. */
+    private fun matter(t: Tile, now: Long): String {
+        val s = t.scr
+        return if (s.lastPictureMs != 0L && now - s.lastFrameMs < 3000L) ""
+        else if (s.helloVersion == 0 && now - t.openedMs > 2500L)
+            "The FM-1 did not answer.\nFM MONITOR needs STACK 4.19-beta or newer on the FM-1, connected with the USB cable (Bluetooth carries no screen)."
+        else if (s.lastPictureMs != 0L) "No signal from the FM-1…"
+        else "Asking the FM-1 for its screen…"
+    }
+
+    /** Twice a second: the FM-1s that came or went, each one on show asked again every 2 s (an FM-1 stops after 6 s of
+     * silence), and what is the matter said. */
     private val tick = object : Runnable {
         override fun run() {
-            val scr = screen ?: return
+            if (overlay == null) return
             val now = System.currentTimeMillis()
-            if (!a.midi.connected) {
-                say("The FM-1 is not connected.\nPlug it in with the USB cable.")
+            syncTiles(now)
+            if (tiles.isEmpty()) {
+                say("No FM-1 is connected.\nPlug it in with the USB cable.")
             } else {
-                if (now - lastAskMs >= 2000L) ask(if (scr.lastPictureMs == 0L) MirrorCodec.REFRESH else MirrorCodec.ON)
-                if (scr.lastPictureMs != 0L && now - scr.lastFrameMs < 3000L) {
-                    say("")
-                } else if (scr.helloVersion == 0 && now - openedMs > 2500L) {
-                    say("The FM-1 did not answer.\nFM MONITOR needs STACK 4.19-beta or newer on the FM-1, connected with the USB cable (Bluetooth carries no screen).")
-                } else if (scr.lastPictureMs != 0L) {
-                    say("No signal from the FM-1…")
-                } else {
-                    say("Asking the FM-1 for its screen…")
+                say("")
+                for (t in shown()) {
+                    if (now - t.lastAskMs >= 2000L) ask(t, if (t.scr.lastPictureMs == 0L) MirrorCodec.REFRESH else MirrorCodec.ON)
+                    val m = matter(t, now)
+                    if (m != t.msg) {
+                        t.msg = m
+                        view?.invalidate()
+                    }
                 }
             }
             main.postDelayed(this, 500)
         }
     }
 
-    /** The FM-1's picture, as large as fits, sharp. */
-    private class PictureView(ctx: android.content.Context, private val scr: MirrorScreen) : View(ctx) {
-        private val bmp = Bitmap.createBitmap(MirrorCodec.W, MirrorCodec.H, Bitmap.Config.ARGB_8888)
-        private val buf = IntArray(MirrorCodec.W * MirrorCodec.H)
+    /** The FM-1s' pictures, each as large as its cell fits, sharp. */
+    private inner class TilesView(ctx: Context) : View(ctx) {
         private val paint = Paint().also { it.isFilterBitmap = false; it.isAntiAlias = false; it.isDither = false }
+        private val line = Paint().also { it.style = Paint.Style.STROKE; it.strokeWidth = 2f; it.color = Theme.LINE }
+        private val veil = Paint().also { it.color = 0xCC000000.toInt() }
+        private val txt = TextPaint(Paint.ANTI_ALIAS_FLAG).also { it.color = Theme.TEXT }
         private val src = Rect(0, 0, MirrorCodec.W, MirrorCodec.H)
         private val dst = Rect()
-        @Volatile private var dirty = true
 
         init {
             setBackgroundColor(Color.BLACK)
         }
 
-        /** The picture changed (any thread): drawn at the next frame of the display. */
-        fun changed() {
-            dirty = true
-            postInvalidateOnAnimation()
+        private fun sp(v: Float): Float = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, v, resources.displayMetrics)
+
+        /** The screens on show with their cells (from two on: a bar on top, a name strip on each cell). */
+        private fun cellsFor(list: List<Tile>): List<MonitorGrid.Cell> =
+            MonitorGrid.cells(list.size, width, height, if (list.size >= 2) a.ui.dp(60) else 0)
+
+        override fun onTouchEvent(e: MotionEvent): Boolean {
+            if (tiles.size < 2) return false
+            if (e.actionMasked != MotionEvent.ACTION_UP) return true
+            performClick()
+            if (expanded != null) {
+                collapse()
+            } else {
+                val list = shown()
+                val i = MonitorGrid.hit(cellsFor(list), e.x.toInt(), e.y.toInt())
+                if (i in list.indices) expand(list[i])
+            }
+            return true
+        }
+
+        override fun performClick(): Boolean = super.performClick()
+
+        private fun message(c: Canvas, cell: MonitorGrid.Cell, size: Float, m: String) {
+            val w = maxOf(1, (cell.w * 0.85f).toInt())
+            txt.textSize = sp(size)
+            txt.color = Theme.TEXT
+            val sl = StaticLayout.Builder.obtain(m, 0, m.length, txt, w).setAlignment(Layout.Alignment.ALIGN_CENTER).build()
+            val pad = a.ui.dp(10).toFloat()
+            val x = cell.l + (cell.w - sl.width) / 2f
+            val y = cell.t + (cell.h - sl.height) / 2f
+            c.drawRect(x - pad, y - pad, x + sl.width + pad, y + sl.height + pad, veil)
+            c.save()
+            c.translate(x, y)
+            sl.draw(c)
+            c.restore()
         }
 
         override fun onDraw(c: Canvas) {
-            if (scr.lastPictureMs == 0L) return          // (nothing yet: the black, and what the status says)
-            if (dirty) {
-                dirty = false
-                scr.snapshot(buf)
-                bmp.setPixels(buf, 0, MirrorCodec.W, 0, 0, MirrorCodec.W, MirrorCodec.H)
+            val list = shown()
+            val multi = list.size >= 2
+            val cells = cellsFor(list)
+            val strip = if (multi) a.ui.dp(24) else 0
+            if (multi) {
+                txt.textSize = sp(14f)
+                txt.color = Theme.TEXT
+                var title = "FM MONITOR  ·  " + list.size + " FM-1"
+                if (more > 0) title += "  (+" + more + " not shown)"
+                c.drawText(title, a.ui.dp(16).toFloat(), a.ui.dp(36).toFloat(), txt)
+                txt.textSize = sp(11f)
+                txt.color = Theme.DIM
+                c.drawText("Tap a screen to see it full size", a.ui.dp(16).toFloat(), a.ui.dp(54).toFloat(), txt)
+            } else if (tiles.size >= 2) {
+                txt.textSize = sp(11f)
+                txt.color = Theme.DIM
+                c.drawText("Tap the screen to go back", a.ui.dp(16).toFloat(), a.ui.dp(24).toFloat(), txt)
             }
-            val s = minOf(width, height) / MirrorCodec.W.toFloat()
-            val w = (MirrorCodec.W * s).toInt()
-            val h = (MirrorCodec.H * s).toInt()
-            val l = (width - w) / 2
-            val t = (height - h) / 2
-            dst.set(l, t, l + w, t + h)
-            c.drawBitmap(bmp, src, dst, paint)
+            for (i in list.indices) {
+                val t = list[i]
+                val cell = cells[i]
+                val p = MonitorGrid.picture(cell, strip)
+                if (t.scr.lastPictureMs != 0L && p[2] > 0) {   // (nothing yet: the black, and what the message says)
+                    if (t.dirty) {
+                        t.dirty = false
+                        t.scr.snapshot(t.buf)
+                        t.bmp.setPixels(t.buf, 0, MirrorCodec.W, 0, 0, MirrorCodec.W, MirrorCodec.H)
+                    }
+                    dst.set(p[0], p[1], p[0] + p[2], p[1] + p[2])
+                    c.drawBitmap(t.bmp, src, dst, paint)
+                }
+                if (multi) {
+                    c.drawRect(cell.l + 1f, cell.t + 1f, cell.r - 1f, cell.b - 1f, line)
+                    txt.textSize = sp(12f)
+                    txt.color = Theme.TEXT
+                    val s = TextUtils.ellipsize(t.label, txt, maxOf(0, cell.w - a.ui.dp(16)).toFloat(), TextUtils.TruncateAt.END)
+                    c.drawText(s, 0, s.length, cell.l + a.ui.dp(8).toFloat(), cell.t + a.ui.dp(17).toFloat(), txt)
+                }
+                if (t.msg.isNotEmpty()) message(c, cell, if (multi) 12f else 14f, t.msg)
+            }
         }
     }
 }
