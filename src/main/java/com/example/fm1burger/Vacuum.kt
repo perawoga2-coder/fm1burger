@@ -26,6 +26,10 @@ class Vacuum(private val a: MainActivity) {
                 .setPositiveButton("OK", null).show()
             return
         }
+        if (a.sampleLink().firmware == "BURGER") {         // 3.83: the Burger Studio firmware has its own way
+            BurgerVacuum(a).start()
+            return
+        }
         val bar = ProgressBar(a, null, android.R.attr.progressBarStyleHorizontal)
         bar.max = 1000
         val what = ui.text("Asking the FM-1 for its song…", 13f, Theme.DIM)

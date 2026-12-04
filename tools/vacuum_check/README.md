@@ -19,3 +19,10 @@ It needs the app's classes compiled for a plain JVM: kotlinc 1.9.24, the Android
 
     kotlinc -cp android-all.jar -d out src/main/java tools/vacuum_check/stub/R.kt tools/vacuum_check/VacuumCheck.kt
     java -cp out:android-all.jar:kotlin-stdlib.jar VacuumCheckKt tools/vacuum_check/stack_song.txt
+
+3.83: `BurgerCheck.kt` checks VACUUM for the Burger Studio firmware without Android: it plays the FM-1 (INFO, DESC, GET,
+TRACK, TRACK_PARAM, TRACK_STEP: lost answers, a late answer for another step, no LEN, no answer at all) and checks what
+`BurgerDump` reads and what `BurgerPlan` makes of it. It needs only kotlinc:
+
+    kotlinc -d out src/main/java/com/example/fm1burger/BurgerSong.kt tools/vacuum_check/BurgerCheck.kt
+    java -cp out:kotlin-stdlib-1.9.24.jar com.example.fm1burger.BurgerCheckKt

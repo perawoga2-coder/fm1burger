@@ -301,6 +301,10 @@ class Fm1SampleLink(private val midi: MidiLink) {
         throw NoAnswer()
     }
 
+    /** 3.83: the Burger Studio firmware's steps, whole (reading only; BurgerSong.kt). BurgerDump.NoAnswer: nothing answers INFO. */
+    fun dumpBurger(progress: (Float) -> Unit): BurgerSong =
+        using { BurgerDump.readSong(BurgerWire { cmd, args, ms -> req(cmd, args, ms) }, progress) }
+
     /** STACK's song, whole (its record: StackDump.parse reads it). NoAnswer: no STACK 4.0-beta or newer there. */
     fun dumpSong(progress: (Float) -> Unit): ByteArray = using { dumpSong0(progress) }
 
