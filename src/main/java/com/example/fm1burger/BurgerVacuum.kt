@@ -6,7 +6,7 @@ import android.widget.ScrollView
 import android.widget.TextView
 
 /**
- * 3.83 VACUUM FM-1 for an FM-1 running the Burger Studio firmware (BurgerSong.kt has what it reads and the plan).
+ * 3.85 VACUUM FM-1 for an FM-1 running the Burger Studio firmware (BurgerSong.kt has what it reads and the plan).
  * Vacuum.start() sends it here when the FM-1 said BURGER at HELLO; an FM-1 running STACK goes the way it always did.
  *
  * Only reading: nothing is written to the FM-1. The steps of its tracks 1 to 4 (when a step plays, and its first

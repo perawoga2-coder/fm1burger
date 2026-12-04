@@ -301,7 +301,7 @@ class Fm1SampleLink(private val midi: MidiLink) {
         throw NoAnswer()
     }
 
-    /** 3.83: the Burger Studio firmware's steps, whole (reading only; BurgerSong.kt). BurgerDump.NoAnswer: nothing answers INFO. */
+    /** 3.85: the Burger Studio firmware's steps, whole (reading only; BurgerSong.kt). BurgerDump.NoAnswer: nothing answers INFO. */
     fun dumpBurger(progress: (Float) -> Unit): BurgerSong =
         using { BurgerDump.readSong(BurgerWire { cmd, args, ms -> req(cmd, args, ms) }, progress) }
 

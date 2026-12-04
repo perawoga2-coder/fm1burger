@@ -26,7 +26,7 @@ class Vacuum(private val a: MainActivity) {
                 .setPositiveButton("OK", null).show()
             return
         }
-        if (a.sampleLink().firmware == "BURGER") {         // 3.83: the Burger Studio firmware has its own way
+        if (a.sampleLink().firmware == "BURGER") {         // 3.85: the Burger Studio firmware has its own way
             BurgerVacuum(a).start()
             return
         }

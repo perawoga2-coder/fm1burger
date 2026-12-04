@@ -1,4 +1,4 @@
-// 3.83: VACUUM for the Burger Studio firmware, checked off the tablet (no Android needed).
+// 3.85: VACUUM for the Burger Studio firmware, checked off the tablet (no Android needed).
 // It plays the part of the FM-1 (the editor protocol's answers for INFO, DESC, GET, TRACK, TRACK_PARAM, TRACK_STEP)
 // and checks what BurgerDump reads and what BurgerPlan makes of it.
 //

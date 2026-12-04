@@ -64,7 +64,7 @@ work. The package name stays `com.example.fm1burger` so updates install over ear
 | `Engine.kt` | the audio engine: tracks, pads, mix, the limiter on the master (since 3.59) |
 | `StepEditor.kt`, `PrepareBar.kt`, `StepsScreen.kt` | the STEPS window and its bar buttons (1 to 8) |
 | `Vacuum.kt` | VACUUM: pulls the whole STACK song off the FM-1 (`VacuumPlan`, `VacuumApply`; CLEAR EVERYTHING, LANES 1-8, DIRECT SPLIT) |
-| `BurgerSong.kt`, `BurgerVacuum.kt` | VACUUM for the Burger Studio firmware (3.83): read-only reads of INFO / TRACK / TRACK_STEP (`BurgerDump`, off the tablet: `tools/vacuum_check/BurgerCheck.kt`), the plan (`BurgerPlan`), steps on lanes 1-4 with no sound (`BurgerApply`) |
+| `BurgerSong.kt`, `BurgerVacuum.kt` | VACUUM for the Burger Studio firmware (3.85): read-only reads of INFO / TRACK / TRACK_STEP (`BurgerDump`, off the tablet: `tools/vacuum_check/BurgerCheck.kt`), the plan (`BurgerPlan`), steps on lanes 1-4 with no sound (`BurgerApply`) |
 | `StackSong.kt` | STACK's dump record: parse, unpack 7-to-8, the tracks; since 3.64 up to 4 pages of steps (STACK 4.16-beta) |
 | `Fm1SampleLink.kt`, `MidiLink.kt`, `DeviceHub.kt` | USB MIDI to the FM-1: send samples to MY 1-3, erase a slot, the dump |
 | `Parts.kt`, `TakeAll.kt`, `SongScreen.kt` | song parts Q1-Q6, TAKE ALL, the song list |

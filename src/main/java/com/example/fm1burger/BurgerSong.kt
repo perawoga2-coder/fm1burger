@@ -1,7 +1,7 @@
 package com.example.fm1burger
 
 /**
- * 3.83 VACUUM for the Burger Studio firmware (Felucca's editor protocol, web/EDITOR_PROTOCOL.md of the firmware repo).
+ * 3.85 VACUUM for the Burger Studio firmware (Felucca's editor protocol, web/EDITOR_PROTOCOL.md of the firmware repo).
  * This file needs no screen and no Android: what the FM-1 says (read-only commands only: INFO 1, GET 2, DESC 5,
  * TRACK 27, TRACK_PARAM 31, TRACK_STEP 30 as a get), the song it makes of it, and the plan for Home's lanes 1 to 4.
  * BurgerVacuum.kt asks the FM-1 and puts the plan on the lanes.
