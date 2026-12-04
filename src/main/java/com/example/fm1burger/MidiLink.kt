@@ -105,8 +105,8 @@ class MidiLink(ctx: Context, private val engine: Engine) {
     }
 
     /** 3.70 FM MONITOR: a SysEx of the FM-1's screen (fm1-base's framing: the body starts with 00) arrived, without F0 / F7.
-     * While it is set, such messages go only to it. */
-    @Volatile var mirrorListener: ((ByteArray) -> Unit)? = null
+     * While it is set, such messages go only to it. 3.84: with the id of the device it came from (several FM-1s on a hub). */
+    @Volatile var mirrorListener: ((Int, ByteArray) -> Unit)? = null
 
     /** 3.70: one SysEx (body without F0 / F7) to the FM-1s only (a device taken for an FM-1: [markFm1], its name). Other
      * gear never gets it. Returns false when no FM-1 is connected. */
@@ -123,6 +123,31 @@ class MidiLink(ctx: Context, private val engine: Engine) {
             }
         }
         return to.isNotEmpty()
+    }
+
+    /** 3.84: the same SysEx to one FM-1 only (by id, as [fm1Devices] gives it). False: that device is not there any more. */
+    fun sendSysexFm1To(id: Int, body: ByteArray): Boolean {
+        val c = conns.firstOrNull { it.id == id && it.fm1 } ?: return false
+        val msg = ByteArray(body.size + 2)
+        msg[0] = 0xF0.toByte()
+        System.arraycopy(body, 0, msg, 1, body.size)
+        msg[msg.size - 1] = 0xF7.toByte()
+        return try {
+            c.inPort?.send(msg, 0, msg.size)
+            c.inPort != null
+        } catch (e: Exception) {
+            false
+        }
+    }
+
+    /** 3.84: the connected FM-1s in the order they were connected: (id, shown name). Two FM-1s have the same name, so it
+     * gets " #1", " #2" when it repeats (counted among all connected devices, as [routeChoices] does). */
+    fun fm1Devices(): List<Pair<Int, String>> {
+        val list = conns.toList()
+        return list.filter { it.fm1 }.map { c ->
+            val same = list.filter { it.name == c.name }
+            c.id to (if (same.size > 1) c.name + " #" + (same.indexOf(c) + 1) else c.name)
+        }
     }
 
     /** Pass everything that comes in on to the other devices. */
@@ -418,7 +443,7 @@ class MidiLink(ctx: Context, private val engine: Engine) {
                             if (ml != null && sx.size() > 0 && sx.toByteArray()[0].toInt() == 0) {
                                 // 3.70: the FM-1's screen (FM MONITOR): fm1-base's own framing, which starts 00 (STACK's own
                                 // messages start 7D). Only the monitor takes it
-                                try { ml(sx.toByteArray()) } catch (e: Exception) {}
+                                try { ml(c.id, sx.toByteArray()) } catch (e: Exception) {}
                                 continue
                             }
                             val l = sysexListener

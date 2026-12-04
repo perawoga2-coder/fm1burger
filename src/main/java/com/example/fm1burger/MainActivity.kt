@@ -498,6 +498,9 @@ class MainActivity : Activity() {
             lanes.reset()
             homeScreen.refresh()
         }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, ui.dp(40)).also { it.marginStart = ui.dp(8) })
+        // 3.83: C ALL: every lane's steps off (asks first)
+        hx.addView(ui.button("C all") { homeScreen.confirmClearAll() },
+            LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, ui.dp(40)).also { it.marginStart = ui.dp(8) })
         barRow.addView(hx, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1.3f))
         homeBar = hx
         root.addView(barRow)
@@ -558,7 +561,7 @@ class MainActivity : Activity() {
     @Suppress("DEPRECATION")
     override fun onBackPressed() {
         if (fmMonitor.isOpen) {                 // 3.70: the FM-1's screen is up: Back closes it, Home is under it
-            fmMonitor.close()
+            fmMonitor.back()                    // 3.84: a screen shown full size goes back among the others first
             return
         }
         if (cur != TAB_HOME) showTab(TAB_HOME) else super.onBackPressed()

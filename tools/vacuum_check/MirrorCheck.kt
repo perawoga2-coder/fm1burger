@@ -1,4 +1,5 @@
 import com.example.fm1burger.MirrorCodec
+import com.example.fm1burger.MonitorGrid
 import com.example.fm1burger.MirrorScreen
 import java.io.File
 import java.util.zip.CRC32
@@ -12,6 +13,8 @@ import java.util.zip.CRC32
  * CRC-32 of the screen the simulator had at the end, as 240 x 240 ARGB (4 bytes a pixel, A R G B). The decoded picture must
  * be the same, pixel by pixel. Also: the requests are byte for byte what fm1-base's own tool sends, a damaged frame is
  * counted and not drawn, a lost frame is noticed (the app asks for the screen again), and pack7 goes both ways.
+ * 3.84 (several FM-1s on a hub): MonitorGrid.kt is compiled with it (add it to the kotlinc line); the cells of 1 to 4 screens
+ * on displays of many sizes do not overlap and stay inside; and screens fed in turn, one stream each, do not mix.
  */
 private var fails = 0
 private fun ok(what: String, good: Boolean) {
@@ -115,6 +118,66 @@ fun main(args: Array<String>) {
     run {
         val s = MirrorScreen()
         ok("STACK's own SysEx is passed over", !s.feed(byteArrayOf(0x7D, 0x46, 0x4C, 0x1E, 0, 0)) && s.frames == 0)
+    }
+    // 3.84: several FM-1s. Streams of different FM-1s, fed in turn message by message, each into its own screen: no mixing
+    run {
+        val ms = (1..4).map { k -> split(File(dir, "mirror_$k.syx").readBytes()) }
+        val screens = (1..4).map { MirrorScreen() }
+        var more = true
+        var i = 0
+        while (more) {
+            more = false
+            for (k in 0..3) if (i < ms[k].size) { screens[k].feed(ms[k][i]); more = true }
+            i++
+        }
+        var same = true
+        for (k in 0..3) {
+            val want = File(dir, "mirror_${k + 1}.crc").readText().trim()
+            if (crcOf(screens[k]) != want || screens[k].bad != 0) same = false
+        }
+        ok("four FM-1s fed in turn: every screen is its own, pixel by pixel", same)
+        ok("a frame of one FM-1 does not count as the other's gap", screens.all { it.gaps == 0 })
+    }
+    // 3.84: the cells
+    run {
+        val sizes = listOf(1280 to 800, 800 to 1280, 1281 to 801, 801 to 1281, 600 to 600, 2000 to 1200)
+        var allOk = true
+        var why = ""
+        for ((w, h) in sizes) for (n in 1..4) {
+            val bar = if (n >= 2) 120 else 0
+            val c = MonitorGrid.cells(n, w, h, bar)
+            if (c.size != n) { allOk = false; why = "$n on ${w}x$h gives ${c.size}"; continue }
+            for (x in c) if (x.l < 0 || x.t < bar && n >= 2 || x.r > w || x.b > h || x.w <= 0 || x.h <= 0) { allOk = false; why = "$n on ${w}x$h out of bounds" }
+            for (p in c.indices) for (q in p + 1 until c.size) {
+                val a = c[p]; val b = c[q]
+                if (a.l < b.r && b.l < a.r && a.t < b.b && b.t < a.b) { allOk = false; why = "$n on ${w}x$h overlap $p/$q" }
+            }
+            var area = 0L
+            for (x in c) area += x.w.toLong() * x.h
+            val whole = w.toLong() * (h - bar)
+            if (n != 3 && area != whole) { allOk = false; why = "$n on ${w}x$h leaves a gap ($area of $whole)" }
+            for (x in c) {
+                val pic = MonitorGrid.picture(x, if (n >= 2) 24 else 0)
+                val strip = if (n >= 2) 24 else 0
+                if (pic[2] > x.w || pic[2] > x.h - strip || pic[0] < x.l || pic[0] + pic[2] > x.r || pic[1] < x.t + strip || pic[1] + pic[2] > x.b) {
+                    allOk = false; why = "$n on ${w}x$h: the picture leaves its cell"
+                }
+            }
+        }
+        ok("cells for 1 to 4 screens on 6 display sizes: inside, no overlap, no gap" + (if (why.isEmpty()) "" else " ($why)"), allOk)
+        val one = MonitorGrid.cells(1, 1280, 800, 120)
+        ok("one FM-1 has the whole display, bar or not (as before 3.84)", one.size == 1 && one[0].l == 0 && one[0].t == 0 && one[0].r == 1280 && one[0].b == 800)
+        val two = MonitorGrid.cells(2, 1280, 800, 120)
+        ok("two on a wide display sit side by side", two[0].r == two[1].l && two[0].t == two[1].t)
+        val twoTall = MonitorGrid.cells(2, 800, 1280, 120)
+        ok("two on a tall display sit one above the other", twoTall[0].b == twoTall[1].t && twoTall[0].l == twoTall[1].l)
+        val four = MonitorGrid.cells(4, 1280, 800, 120)
+        ok("four make a 2 x 2, row by row", four[0].r == four[1].l && four[2].r == four[3].l && four[0].b == four[2].t && four[1].l == four[3].l)
+        ok("three use the first three cells of the 2 x 2", MonitorGrid.cells(3, 1280, 800, 120).size == 3)
+        ok("none for none, and never more than four", MonitorGrid.cells(0, 1280, 800, 120).isEmpty() && MonitorGrid.cells(9, 1280, 800, 120).size == 4)
+        ok("a tap finds its cell (and none on the bar)",
+            MonitorGrid.hit(four, 10, 130) == 0 && MonitorGrid.hit(four, 1270, 130) == 1 && MonitorGrid.hit(four, 10, 790) == 2 &&
+                MonitorGrid.hit(four, 1270, 790) == 3 && MonitorGrid.hit(four, 600, 50) == -1)
     }
     println(if (fails == 0) "ALL OK" else "$fails FAILED")
     if (fails != 0) System.exit(1)

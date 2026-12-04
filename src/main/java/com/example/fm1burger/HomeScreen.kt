@@ -138,6 +138,36 @@ class LaneSetup {
     }
 }
 
+/** 3.83: what Home's C and C ALL do (kept out of HomeScreen so tools/vacuum_check can check it). */
+object LaneClear {
+    /**
+     * 3.83 C: the steps of what lane i plays, off: a Sampler track's steps, a drum pad's steps, the bassline's,
+     * the analog synth's grid, New Ambient's steps, a guitar's strums. The sound, its settings, mute and CUE stay;
+     * nothing in the library or in Q1-Q6 is touched. False: the lane has no steps to clear (Empty, Song rec).
+     */
+    fun lane(e: Engine, lanes: LaneSetup, i: Int): Boolean {
+        val k = lanes.idx[i]
+        when (lanes.type[i]) {
+            Inst.SAMPLE -> e.tracks[k].clearSteps()
+            Inst.DRUM -> {
+                e.pads[k].on.fill(false)
+                e.pads[k].lvl.fill(1f)
+            }
+            Inst.BASS -> e.bass.clear()
+            Inst.SYNTH -> e.analogSeq.clear()
+            Inst.AMBIENT -> e.ambient.steps.fill(false)
+            Inst.RHYTHM, Inst.RIFF -> {
+                val g = if (lanes.type[i] == Inst.RHYTHM) e.rhythmGtr else e.riffGtr
+                g.art.fill(MetalGuitar.OFF)
+                g.fret.fill(0)
+                g.audition(MetalGuitar.OFF, 0)
+            }
+            else -> return false
+        }
+        return true
+    }
+}
+
 /**
  * Home: one page with all 17 lanes.
  * Left: the lane number (tap again and again to choose the instrument; the color follows it),
@@ -158,6 +188,7 @@ class HomeScreen(private val a: MainActivity) : Screen {
     private val icons = ArrayList<InstIconView>()
     private val views = ArrayList<LaneView>()
     private val muteBtns = ArrayList<Button>()
+    private val clearBtns = ArrayList<Button>()       // 3.83: C, in front of M
     private val cueBtns = ArrayList<Button>()
     private var lastStep = -2
 
@@ -194,6 +225,8 @@ class HomeScreen(private val a: MainActivity) : Screen {
             size(numBtns[i], want * 40 / 48)
             size(icons[i], want)
             size(views[i], 0)
+            size(clearBtns[i], want * 38 / 48)
+            clearBtns[i].textSize = 14f * want / ui.dp(48)
             size(muteBtns[i], want * 38 / 48)
             numBtns[i].textSize = 14f * want / ui.dp(48)
             muteBtns[i].textSize = 14f * want / ui.dp(48)
@@ -241,11 +274,20 @@ class HomeScreen(private val a: MainActivity) : Screen {
         lv.setOnLongClickListener { hearLane(i); true }
         row.addView(lv, LinearLayout.LayoutParams(0, ui.dp(48), 1f))
 
+        // 3.83 C: this lane's steps off (asks first); its sound and settings stay
+        val cl = ui.button("C") { confirmClear(i) }
+        cl.minHeight = 0
+        cl.minimumHeight = 0
+        cl.setPadding(0, 0, 0, 0)
+        cl.contentDescription = "Clear lane"
+        row.addView(cl, LinearLayout.LayoutParams(ui.dp(38), ui.dp(48)).also { it.marginStart = ui.dp(5) })
+        clearBtns.add(cl)
+
         val m = ui.button("M") { toggleMute(i) }
         m.minHeight = 0
         m.minimumHeight = 0
         m.setPadding(0, 0, 0, 0)
-        row.addView(m, LinearLayout.LayoutParams(ui.dp(38), ui.dp(48)).also { it.marginStart = ui.dp(5) })
+        row.addView(m, LinearLayout.LayoutParams(ui.dp(38), ui.dp(48)).also { it.marginStart = ui.dp(4) })
 
         // 3.40 CUE: this lane to the headphones only
         val c = ui.button("\uD83C\uDFA7") { toggleCue(i) }
@@ -371,6 +413,37 @@ class HomeScreen(private val a: MainActivity) : Screen {
         refresh()
     }
 
+    fun clearLane(i: Int): Boolean = LaneClear.lane(e, lanes, i)
+
+    private fun confirmClear(i: Int) {
+        if (lanes.type[i] == Inst.EMPTY || lanes.type[i] == Inst.SONG || lanes.type[i] == Inst.VOICE) return
+        android.app.AlertDialog.Builder(a)
+            .setTitle("Clear lane ${i + 1}?")
+            .setMessage("${lanes.label(i)}: every step off. The sound and its settings stay.")
+            .setPositiveButton("Clear") { _, _ ->
+                clearLane(i)
+                refresh()
+                ui.toast("Lane ${i + 1} cleared")
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    /** 3.83 C ALL (Home's bar): C on every lane, asked once. */
+    fun confirmClearAll() {
+        android.app.AlertDialog.Builder(a)
+            .setTitle("Clear all lanes?")
+            .setMessage("Every lane's steps off. The lanes, their sounds and settings stay. " +
+                "The library and the recordings in Q1–Q6 are not touched.")
+            .setPositiveButton("Clear all") { _, _ ->
+                for (i in 0 until LaneSetup.N) clearLane(i)
+                refresh()
+                ui.toast("All lanes cleared")
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
     private fun toggleMute(i: Int) {
         val k = lanes.idx[i]
         val m = !isMuted(i)
@@ -407,6 +480,8 @@ class HomeScreen(private val a: MainActivity) : Screen {
         // a Sampler / Drum lane that holds a sound shows the icon of that sound's group
         val snd = laneSound(i)
         icons[i].group = if (snd.isEmpty()) null else SoundIcons.groupOf(a, a.store, snd)
+        // (3.83: no C on an empty lane, nor on Song rec: its recordings live in Q1-Q6)
+        clearBtns[i].visibility = if (t == Inst.EMPTY || t == Inst.SONG || t == Inst.VOICE) View.INVISIBLE else View.VISIBLE
         val m = muteBtns[i]
         m.visibility = if (t == Inst.EMPTY) View.INVISIBLE else View.VISIBLE
         ui.styleButton(m, isMuted(i), Theme.RED)
