@@ -86,6 +86,11 @@ class Vacuum(private val a: MainActivity) {
                 return@Thread
             }
             say("The sounds…", 0.92f)
+            // 3.87: Drum X and Drumx stem have sounds of their own (StackSounds.MAP "Fw ..."): their files come with the app
+            // (assets/bank) and are put in the library now, only the ones this song uses and the library lacks
+            val need = sg.tracks.filter { it.kind == 1 }.mapNotNull { StackSounds.MAP[it.name]?.file }
+                .filter { it.startsWith("Fw ") && !a.store.file(it).exists() }.toSet()
+            if (need.isNotEmpty()) try { MakerBank.install(a, a.store, true, only = { it in need }) } catch (ex: Exception) {}
             // two plans: on Home as it is (only lanes 1-8 change), and on an empty Home (CLEAR EVERYTHING)
             val has = { n: String -> a.store.file(n).exists() }
             val my = { t: StackTrack -> findMy(t) }
