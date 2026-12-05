@@ -285,7 +285,8 @@ object StackSounds {
     /** STACK's time signatures (2/4, 3/4, 4/4, 6/8, 7/8) as the app's meters (Pat.METERS). */
     val METER = intArrayOf(2, 1, 0, 3, 6)
     val SIG_NAME = arrayOf("2/4", "3/4", "4/4", "6/8", "7/8")
-    val FX_NAME = arrayOf("OFF", "DELAY", "ECHO", "REVERB", "TAPE SPEED", "ROBOT", "FLANGER", "OVERDRIVE", "CHORUS", "LO-FI")
+    val FX_NAME = arrayOf("OFF", "DELAY", "ECHO", "REVERB", "TAPE SPEED", "ROBOT", "FLANGER", "OVERDRIVE", "CHORUS", "LO-FI",
+        "DJ FILTER", "SQUASH", "PUNCH", "PHASER", "SUB BOOST", "RING MOD")   // 10..15: Drumx stem's own effects
 }
 
 /** What one Home lane becomes. type: Inst.EMPTY / SAMPLE / DRUM; idx: the engine's sampler track or pad; fit: the
@@ -392,10 +393,18 @@ object VacuumPlan {
                 if (v[StackTrack.PITCH] != 0) lost.add("PITCH")
                 if (v[StackTrack.FILTER] < -3 || v[StackTrack.FILTER] > 3) lost.add("FILTER")
                 for (q in 0..1) if (v[StackTrack.FX_A + q] != 0 && (v[StackTrack.FX_AK + q] < -3 || v[StackTrack.FX_AK + q] > 3))
-                    lost.add(StackSounds.FX_NAME[v[StackTrack.FX_A + q].coerceIn(0, 9)])
+                    lost.add(StackSounds.FX_NAME[v[StackTrack.FX_A + q].coerceIn(0, StackSounds.FX_NAME.size - 1)])
                 if (v[StackTrack.ED_START] != 0 || v[StackTrack.ED_LEN] != 100 || v[StackTrack.ED_REV] != 0) lost.add("EDIT")
             } else {
                 for (q in 0..1) if (v[StackTrack.FX_A + q] == 4 && (v[StackTrack.FX_AK + q] < -3 || v[StackTrack.FX_AK + q] > 3)) lost.add("TAPE SPEED")
+                // 3.88: Drumx stem's six own effects: DJ FILTER and PHASER come across (DJ FILTER not when the FILTER knob
+                // already uses the same slot); SQUASH, PUNCH, SUB BOOST and RING MOD have no match in the app: said by name
+                for (q in 0..1) {
+                    val f = v[StackTrack.FX_A + q]
+                    if (f < 10 || v[StackTrack.FX_AK + q] in -3..3) continue
+                    if (f == 13 || (f == 10 && !djFilterBlocked(v, q))) continue
+                    lost.add(StackSounds.FX_NAME[f.coerceIn(0, StackSounds.FX_NAME.size - 1)])
+                }
                 if (v[StackTrack.FIT] == 1 || v[StackTrack.FIT] == 2) lost.add("FIT under a bar")
             }
             if (v[StackTrack.ENV_A] != 0 || v[StackTrack.ENV_R] != -1 || v[StackTrack.ENV_S] != 100 || v[StackTrack.ENV_V] != 75) lost.add("ENV")
@@ -406,6 +415,27 @@ object VacuumPlan {
         }
         if (song.swing != 50) notes.add("SWING ${song.swing}%: the app has no swing. The steps are straight.")
         return VacuumPlanResult(acts, notes)
+    }
+
+    /**
+     * 3.88: Drumx stem's DJ FILTER (the knob left: a low-pass closing, 18 kHz .. 400 Hz; right: a high-pass opening,
+     * 30 Hz .. 4 kHz) -> the app's Low-pass (0) or High-pass (1) and its Cutoff 0..1; null: off. [amt] 0..1 as for the
+     * other effects.
+     */
+    fun djFilter(kn: Int, amt: Float): Pair<Int, Float>? {
+        if (kn in -3..3) return null
+        val hz = if (kn < 0) 18000.0 * Math.pow(400.0 / 18000.0, amt.toDouble()) else 30.0 * Math.pow(4000.0 / 30.0, amt.toDouble())
+        return Pair(if (kn < 0) 0 else 1, (ln(hz / 40.0) / ln(450.0)).toFloat().coerceIn(0f, 1f))
+    }
+
+    /** The amount of a knob (STACK's way, as in Vacuum): 0 just outside the middle, 1 at the end. */
+    fun knobAmount(kn: Int): Float = ((Math.abs(kn) - 3) / 50f).coerceIn(0f, 1f)
+
+    /** DJ FILTER (effect slot [q]) would use the slot the track's FILTER knob already uses: the FILTER stays, DJ FILTER is not carried. */
+    fun djFilterBlocked(v: IntArray, q: Int): Boolean {
+        val own = filter(v[StackTrack.FILTER]) ?: return false
+        val dj = djFilter(v[StackTrack.FX_AK + q], knobAmount(v[StackTrack.FX_AK + q])) ?: return false
+        return own.first == dj.first
     }
 
     /** STACK's FILTER knob -> the app's Low-pass (0) or High-pass (1) and its Cutoff 0..1; null: off. */

@@ -2,6 +2,13 @@
 > แฟ้มที่อ่านบ่อยที่สุด อัปเดตท้ายทุกรอบงาน ของที่เสร็จ+เจ้าของลองแล้ว → เสนอย้ายไป 1-CORE (รอ "โอเค")
 
 ## รุ่นล่าสุด
+- 3.88-lab (versionCode 118): เจ้าของสั่ง "ทำแค่ Drumx stem ส่งต่อได้แค่ส่วนที่เหมือน STACK และเอฟเฟกต์ที่เพิ่มมาอีก 6 ตัวจะไม่ติดมา"
+  - ต้นเหตุ: Drumx stem มีเอฟเฟกต์ FX 10..15 (DJ FILTER, SQUASH, PUNCH, PHASER, SUB BOOST, RING MOD) เพิ่มจากชุดของ STACK (fx.c ต่างจาก STACK/Drum X แค่ตรงนี้; Drum X เหมือน STACK ทุกไบต์) แอปข้ามเงียบๆ และตอนบอก "ไม่ได้ส่งต่อ" ของแทร็กกลอง ชื่อ 10..15 จะถูกเรียกผิดเป็น LO-FI
+  - แก้: PHASER (13) → Phaser ของแอป (เหมือน FLANGER); DJ FILTER (10) → Low-pass (ลูกบิดซ้าย 18 kHz→400 Hz) หรือ High-pass (ขวา 30 Hz→4 kHz) ของแอป ไม่ใช้ถ้าลูกบิด FILTER ของแทร็กใช้ช่องเดียวกันอยู่แล้ว (FILTER อยู่ต่อ, DJ FILTER บอกชื่อว่าไม่ได้ส่งต่อ); SQUASH, PUNCH, SUB BOOST, RING MOD แอปไม่มีตัวเทียบ → บอกชื่อถูกในรายการ "not carried over"
+  - โค้ด: StackSong.kt (FX_NAME 16 ชื่อ, VacuumPlan.djFilter / knobAmount / djFilterBlocked, รายการ lost), Vacuum.kt (13 → 6, DJ FILTER); ไม่แตะเสียง/Engine/Fx.kt; STACK และ Drum X ผลเหมือนเดิม (ID 0..9 ไม่เปลี่ยน)
+  - ตรวจแล้ว: tools/vacuum_check/StemFxCheck.kt (ไฟล์ใหม่ ใช้แค่ kotlinc) ALL OK และลองทำโค้ดผิด 2 จุดแล้วเทสต์ตกจริง (3 ข้อ); StackSong.kt คอมไพล์เดี่ยวผ่าน (kotlinc 2.0.21 จาก Gradle เพราะ Maven ถูกบล็อก)
+  - ยังไม่ได้ตรวจ: คอมไพล์ทั้งแอป (Vacuum.kt ต้องใช้ Android) + VacuumCheck ชุดเต็ม รอ build บน GitHub; ยังไม่ได้ลองกับ Drumx stem จริง; Burger firmware ไม่แตะ (เสียงสดมีเอฟเฟกต์ของเฟิร์มแวร์มาแล้ว ไม่ต้องส่งเข้าช่อง)
+  - รอเจ้าของลอง: ใส่ DJ FILTER หรือ PHASER ในแทร็ก Drumx stem กด VACUUM FM-1 → ช่องควรมี Low/High-pass หรือ Phaser; ใส่ SQUASH/PUNCH/SUB BOOST/RING MOD → รายการบอกชื่อถูก ไม่ใช่ LO-FI
 - 3.87-lab (versionCode 117): เจ้าของสั่ง "ทำให้ Burger apk โหมด Vacuum ทำงานร่วมกับทุก firmware ได้"
   - ต้นเหตุ (5 ธ.ค.): Drum X และ Drumx stem ส่ง dump ชุดเดียวกับ STACK และตอบ HELLO "STACK" แอปจึงอ่านได้ แต่ตารางเสียง StackSounds.MAP มีแค่ 69 เสียงของ STACK: Drum X มี 83 เสียง (แอปรู้ 32, ไม่รู้ 51), Drumx stem 60 เสียง (รู้ 5, ไม่รู้ 55) เสียงที่ไม่รู้ = "the app does not know this sound" ช่องว่าง สเต็ปหาย
   - แก้: เสียง 82 ชื่อที่ STACK ไม่มี (ชื่อเดียวกัน = เสียงเดียวกันทั้งสองเฟิร์มแวร์) ถอดจาก sounds_data.h ของแต่ละเฟิร์มแวร์ตรงๆ (IMA ADPCM → FLAC 44.1 kHz) เก็บเป็น assets/bank/Fw *.flac (1.6 MB) และเพิ่มเข้า StackSounds.MAP (semis จาก hz ของเสียง; รากไม่ลงตัว เช่น 65.0 Hz ปรับในไฟล์ให้ตรงเป๊ะ)

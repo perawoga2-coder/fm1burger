@@ -26,3 +26,9 @@ TRACK, TRACK_PARAM, TRACK_STEP: lost answers, a late answer for another step, no
 
     kotlinc -d out src/main/java/com/example/fm1burger/BurgerSong.kt tools/vacuum_check/BurgerCheck.kt
     java -cp out:kotlin-stdlib-1.9.24.jar com.example.fm1burger.BurgerCheckKt
+
+3.88: `StemFxCheck.kt` checks Drumx stem's six own effects (FX 10..15) in VACUUM without Android: DJ FILTER and PHASER come
+across, SQUASH, PUNCH, SUB BOOST and RING MOD are said by name. It needs only kotlinc:
+
+    kotlinc -d out src/main/java/com/example/fm1burger/StackSong.kt tools/vacuum_check/StemFxCheck.kt
+    java -cp out:kotlin-stdlib.jar com.example.fm1burger.StemFxCheckKt

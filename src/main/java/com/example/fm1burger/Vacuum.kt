@@ -383,7 +383,15 @@ object VacuumApply {
                         if (kn in -3..3) continue
                         val amt = ((kotlin.math.abs(kn) - 3) / 50f).coerceIn(0f, 1f)
                         // the nearest effect the app's chain has (FLANGER: its Phaser); ROBOT is the track's own
-                        val k = when (v[StackTrack.FX_A + q]) { 1 -> 3; 2 -> FxChain.ECHO; 3 -> 2; 6 -> 6; 7 -> 4; 8 -> 5; 9 -> 7; else -> -1 }
+                        // 3.88: 13 is Drumx stem's PHASER (the app's Phaser); 10, its DJ FILTER, is below
+                        val k = when (v[StackTrack.FX_A + q]) { 1 -> 3; 2 -> FxChain.ECHO; 3 -> 2; 6 -> 6; 7 -> 4; 8 -> 5; 9 -> 7; 13 -> 6; else -> -1 }
+                        if (v[StackTrack.FX_A + q] == 10 && !VacuumPlan.djFilterBlocked(v, q)) {
+                            VacuumPlan.djFilter(kn, amt)?.let { (dk, cut) ->
+                                t.fx.on[dk] = true
+                                t.fx.a[dk] = cut
+                                t.fx.b[dk] = 0f
+                            }
+                        }
                         if (v[StackTrack.FX_A + q] == 5) t.robot = 0.1f + 0.9f * amt
                         if (k >= 0) {
                             t.fx.on[k] = true
