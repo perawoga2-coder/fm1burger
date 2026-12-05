@@ -15,6 +15,7 @@ import java.util.zip.CRC32
  * counted and not drawn, a lost frame is noticed (the app asks for the screen again), and pack7 goes both ways.
  * 3.84 (several FM-1s on a hub): MonitorGrid.kt is compiled with it (add it to the kotlinc line); the cells of 1 to 4 screens
  * on displays of many sizes do not overlap and stay inside; and screens fed in turn, one stream each, do not mix.
+ * 3.86: the MOTHER / SLAVE buttons on each screen (MonitorGrid.roleButtons / hitRole) stay in the strip and are found by a tap.
  */
 private var fails = 0
 private fun ok(what: String, good: Boolean) {
@@ -179,6 +180,29 @@ fun main(args: Array<String>) {
             MonitorGrid.hit(four, 10, 130) == 0 && MonitorGrid.hit(four, 1270, 130) == 1 && MonitorGrid.hit(four, 10, 790) == 2 &&
                 MonitorGrid.hit(four, 1270, 790) == 3 && MonitorGrid.hit(four, 600, 50) == -1)
     }
+        // 3.86: the MOTHER / SLAVE buttons in each cell's name strip
+        run {
+            var good = true
+            var why = ""
+            val sizes = listOf(1280 to 800, 800 to 1280, 1281 to 801, 600 to 600, 2000 to 1200)
+            for ((w, h) in sizes) for (n in 2..4) {
+                val cs = MonitorGrid.cells(n, w, h, 120)
+                for (i in cs.indices) {
+                    val b = MonitorGrid.roleButtons(cs[i], 40, 4, 84)
+                    val m = b[0]; val s2 = b[1]
+                    if (m.w <= 0 || s2.w <= 0 || m.h <= 0) { good = false; why = "$n on ${w}x$h: empty button" }
+                    for (r in b) if (r.l < cs[i].l || r.r > cs[i].r || r.t < cs[i].t || r.b > cs[i].t + 40) { good = false; why = "$n on ${w}x$h: button leaves the strip" }
+                    if (m.r > s2.l) { good = false; why = "$n on ${w}x$h: buttons overlap" }
+                    val cx = { r: MonitorGrid.Cell -> (r.l + r.r) / 2 }
+                    val cy = { r: MonitorGrid.Cell -> (r.t + r.b) / 2 }
+                    if (MonitorGrid.hitRole(cs, 40, 4, 84, cx(m), cy(m)) != i * 2) { good = false; why = "$n on ${w}x$h: MOTHER not found in $i" }
+                    if (MonitorGrid.hitRole(cs, 40, 4, 84, cx(s2), cy(s2)) != i * 2 + 1) { good = false; why = "$n on ${w}x$h: SLAVE not found in $i" }
+                    if (MonitorGrid.hitRole(cs, 40, 4, 84, cs[i].l + 6, cs[i].t + 20) != -1) { good = false; why = "$n on ${w}x$h: the name opened a button" }
+                    if (MonitorGrid.hitRole(cs, 40, 4, 84, cs[i].l + cs[i].w / 2, cs[i].t + 40 + (cs[i].h - 40) / 2) != -1) { good = false; why = "$n on ${w}x$h: the picture hit a button" }
+                }
+            }
+            ok("role buttons: inside the strip, apart, found by a tap; name and picture do not hit them" + (if (why.isEmpty()) "" else " ($why)"), good)
+        }
     println(if (fails == 0) "ALL OK" else "$fails FAILED")
     if (fails != 0) System.exit(1)
 }

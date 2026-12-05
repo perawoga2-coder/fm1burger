@@ -50,6 +50,12 @@ class FmMonitor(private val a: MainActivity) {
 
     val isOpen: Boolean get() = overlay != null
 
+    private companion object {
+        const val STRIP_DP = 40     // 3.86: the name strip on each screen (was 24) now holds the MOTHER and SLAVE buttons
+        const val PAD_DP = 4
+        const val BTN_DP = 84
+    }
+
     /** One FM-1's screen. */
     private class Tile(val id: Int, var name: String, val openedMs: Long) {
         val scr = MirrorScreen()
@@ -143,6 +149,14 @@ class FmMonitor(private val a: MainActivity) {
         t.lastRefreshMs = now
         t.scr.resync()
         ask(t, MirrorCodec.REFRESH)
+    }
+
+    /** 3.86 MOTHER / SLAVE button of a screen (the same HUB roles as MIDI sync > HUB): a tap sets the role, a tap on the role
+     * it already has turns it OFF. A new MOTHER takes the place of the old one (only one MOTHER). */
+    private fun toggleRole(t: Tile, role: Int) {
+        a.midi.setRole(t.id, if (a.midi.roleOf(t.id) == role) 0 else role)
+        syncTiles(System.currentTimeMillis())
+        view?.invalidate()
     }
 
     /** A tap on a screen: it alone is shown (full size), the others are told to stop. */
@@ -252,6 +266,7 @@ class FmMonitor(private val a: MainActivity) {
         private val paint = Paint().also { it.isFilterBitmap = false; it.isAntiAlias = false; it.isDither = false }
         private val line = Paint().also { it.style = Paint.Style.STROKE; it.strokeWidth = 2f; it.color = Theme.LINE }
         private val veil = Paint().also { it.color = 0xCC000000.toInt() }
+        private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
         private val txt = TextPaint(Paint.ANTI_ALIAS_FLAG).also { it.color = Theme.TEXT }
         private val src = Rect(0, 0, MirrorCodec.W, MirrorCodec.H)
         private val dst = Rect()
@@ -274,10 +289,31 @@ class FmMonitor(private val a: MainActivity) {
                 collapse()
             } else {
                 val list = shown()
-                val i = MonitorGrid.hit(cellsFor(list), e.x.toInt(), e.y.toInt())
+                val cells = cellsFor(list)
+                val rb = MonitorGrid.hitRole(cells, a.ui.dp(STRIP_DP), a.ui.dp(PAD_DP), a.ui.dp(BTN_DP), e.x.toInt(), e.y.toInt())
+                if (rb >= 0 && rb / 2 in list.indices) {        // 3.86: MOTHER / SLAVE button (does not open the screen)
+                    toggleRole(list[rb / 2], if (rb % 2 == 0) 1 else 3)
+                    return true
+                }
+                val i = MonitorGrid.hit(cells, e.x.toInt(), e.y.toInt())
                 if (i in list.indices) expand(list[i])
             }
             return true
+        }
+
+        /** Draws one role button: filled when that is the screen's role, an outline when not. */
+        private fun roleButton(c: Canvas, r: MonitorGrid.Cell, text: String, on: Boolean) {
+            val rad = a.ui.dp(8).toFloat()
+            fill.color = if (on) Theme.ACCENT else Theme.PANEL2
+            c.drawRoundRect(r.l.toFloat(), r.t.toFloat(), r.r.toFloat(), r.b.toFloat(), rad, rad, fill)
+            if (!on) c.drawRoundRect(r.l + 1f, r.t + 1f, r.r - 1f, r.b - 1f, rad, rad, line)
+            txt.textSize = sp(11f)
+            txt.isFakeBoldText = true
+            txt.color = if (on) Theme.onColor(Theme.ACCENT) else Theme.TEXT
+            val s = TextUtils.ellipsize(text, txt, maxOf(0, r.w - a.ui.dp(4)).toFloat(), TextUtils.TruncateAt.END)
+            val tw = txt.measureText(s, 0, s.length)
+            c.drawText(s, 0, s.length, r.l + (r.w - tw) / 2f, r.t + r.h / 2f - (txt.ascent() + txt.descent()) / 2f, txt)
+            txt.isFakeBoldText = false
         }
 
         override fun performClick(): Boolean = super.performClick()
@@ -301,7 +337,7 @@ class FmMonitor(private val a: MainActivity) {
             val list = shown()
             val multi = list.size >= 2
             val cells = cellsFor(list)
-            val strip = if (multi) a.ui.dp(24) else 0
+            val strip = if (multi) a.ui.dp(STRIP_DP) else 0
             if (multi) {
                 txt.textSize = sp(14f)
                 txt.color = Theme.TEXT
@@ -331,10 +367,14 @@ class FmMonitor(private val a: MainActivity) {
                 }
                 if (multi) {
                     c.drawRect(cell.l + 1f, cell.t + 1f, cell.r - 1f, cell.b - 1f, line)
+                    val rb = MonitorGrid.roleButtons(cell, strip, a.ui.dp(PAD_DP), a.ui.dp(BTN_DP))
+                    val role = a.midi.roleOf(t.id)
+                    roleButton(c, rb[0], "MOTHER", role == 1)
+                    roleButton(c, rb[1], "SLAVE", role == 3)
                     txt.textSize = sp(12f)
                     txt.color = Theme.TEXT
-                    val s = TextUtils.ellipsize(t.label, txt, maxOf(0, cell.w - a.ui.dp(16)).toFloat(), TextUtils.TruncateAt.END)
-                    c.drawText(s, 0, s.length, cell.l + a.ui.dp(8).toFloat(), cell.t + a.ui.dp(17).toFloat(), txt)
+                    val s = TextUtils.ellipsize(t.label, txt, maxOf(0, rb[0].l - cell.l - a.ui.dp(14)).toFloat(), TextUtils.TruncateAt.END)
+                    c.drawText(s, 0, s.length, cell.l + a.ui.dp(8).toFloat(), cell.t + strip / 2f - (txt.ascent() + txt.descent()) / 2f, txt)
                 }
                 if (t.msg.isNotEmpty()) message(c, cell, if (multi) 12f else 14f, t.msg)
             }
