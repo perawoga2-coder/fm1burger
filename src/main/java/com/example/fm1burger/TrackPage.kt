@@ -8,6 +8,8 @@ import android.widget.CheckBox
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import android.os.Handler
+import android.os.Looper
 
 /**
  * The sub-page of one Sampler track, opened with its EF or LOOP button:
@@ -35,6 +37,19 @@ class TrackPage(private val a: MainActivity, private val ti: Int, startTab: Int)
     private lateinit var loopTab: Button
     private var tab = startTab
 
+    // transport in the header (same Play / Pause as the Synth page)
+    private val e = a.engine
+    private val handler = Handler(Looper.getMainLooper())
+    private lateinit var playBtn: Button
+    private lateinit var pauseBtn: Button
+    private var lastState = -1
+    private val ticker = object : Runnable {
+        override fun run() {
+            refreshTransport()
+            handler.postDelayed(this, 150)
+        }
+    }
+
     // loop controls
     private lateinit var fwdBtn: Button
     private lateinit var pingBtn: Button
@@ -54,6 +69,10 @@ class TrackPage(private val a: MainActivity, private val ti: Int, startTab: Int)
         head.setBackgroundColor(Theme.PANEL)
         head.setPadding(ui.dp(8), ui.dp(8), ui.dp(8), ui.dp(8))
         head.addView(ui.button("‹ Back") { dlg.dismiss() }, ui.w(0f, 3))
+        playBtn = ui.button("▶ Play") { doPlay() }
+        pauseBtn = ui.button("|| Pause") { doPause() }
+        head.addView(playBtn, ui.w(0f, 3))
+        head.addView(pauseBtn, ui.w(0f, 3))
         val name = ui.text("Sampler ${ti + 1}" + (if (t.sampleName.isNotEmpty()) " · ${t.sampleName}" else ""), 15f, col, true)
         name.maxLines = 1
         name.ellipsize = android.text.TextUtils.TruncateAt.END
@@ -75,12 +94,36 @@ class TrackPage(private val a: MainActivity, private val ti: Int, startTab: Int)
         body.addView(loopBox)
         buildLoop()
         dlg.setContentView(root)
-        dlg.setOnDismissListener { a.refreshCurrent() }
+        dlg.setOnDismissListener {
+            handler.removeCallbacks(ticker)
+            a.refreshCurrent()
+        }
         show(tab)
     }
 
     fun open() {
         dlg.show()
+        lastState = -1
+        handler.removeCallbacks(ticker)
+        handler.post(ticker)
+    }
+
+    private fun doPlay() {
+        if (e.playing && e.paused) e.pause() else if (!e.playing) e.play()
+        refreshTransport()
+    }
+
+    private fun doPause() {
+        if (e.playing && !e.paused) e.pause()
+        refreshTransport()
+    }
+
+    private fun refreshTransport() {
+        val st = if (!e.playing) 0 else if (e.paused) 2 else 1
+        if (st == lastState) return
+        lastState = st
+        ui.styleButton(playBtn, st == 1)
+        ui.styleButton(pauseBtn, st == 2)
     }
 
     private fun show(k: Int) {
