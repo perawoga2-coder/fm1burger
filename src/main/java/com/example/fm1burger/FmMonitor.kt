@@ -6,7 +6,9 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.Rect
+import android.graphics.Typeface
 import android.os.Handler
 import android.os.Looper
 import android.text.Layout
@@ -34,6 +36,10 @@ import java.util.concurrent.ConcurrentHashMap
  * two share it, three or four a 2 x 2). Each screen has its own decoder, asked on its own port, and a name on top (with its
  * HUB role when it has one). A tap on a screen shows it full size and asks the others to stop; a tap again (or Back) brings
  * them all back. FM-1s that are plugged in or pulled out while FM MONITOR is open come and go by themselves.
+ *
+ * 3.90: with ONE FM-1 the screen sits in a frame (MonitorFrame.kt: header, four panels, hazard band; the owner's colour
+ * concept). The screen, the EXIT button and everything with two or more FM-1s (the grid, the MOTHER / SLAVE buttons, the
+ * tap to enlarge) work as in 3.89. Nothing here reads or plays sound.
  */
 class FmMonitor(private val a: MainActivity) {
 
@@ -54,6 +60,10 @@ class FmMonitor(private val a: MainActivity) {
         const val STRIP_DP = 40     // 3.86: the name strip on each screen (was 24) now holds the MOTHER and SLAVE buttons
         const val PAD_DP = 4
         const val BTN_DP = 84
+        const val HEAD_DP = 72      // 3.90: the frame's header (holds the EXIT button, 12 + 48 dp)
+        const val FOOT_DP = 10      // 3.90: the hazard band at the bottom
+        const val GAP_DP = 10
+        const val MIN_PANEL_DP = 170
     }
 
     /** One FM-1's screen. */
@@ -270,9 +280,120 @@ class FmMonitor(private val a: MainActivity) {
         private val txt = TextPaint(Paint.ANTI_ALIAS_FLAG).also { it.color = Theme.TEXT }
         private val src = Rect(0, 0, MirrorCodec.W, MirrorCodec.H)
         private val dst = Rect()
+        private val edge = Paint(Paint.ANTI_ALIAS_FLAG).also { it.style = Paint.Style.STROKE; it.color = MonitorFrame.CYAN }
+        private val path = Path()
 
         init {
             setBackgroundColor(Color.BLACK)
+        }
+
+        private fun fillRect(c: Canvas, r: MonitorGrid.Cell, color: Int) {
+            fill.color = color
+            c.drawRect(r.l.toFloat(), r.t.toFloat(), r.r.toFloat(), r.b.toFloat(), fill)
+        }
+
+        /** 3.90 The hazard band: yellow slants on dark. */
+        private fun hazard(c: Canvas, r: MonitorGrid.Cell) {
+            fillRect(c, r, MonitorFrame.HAZARD_BG)
+            if (r.h <= 0) return
+            c.save()
+            c.clipRect(r.l.toFloat(), r.t.toFloat(), r.r.toFloat(), r.b.toFloat())
+            fill.color = MonitorFrame.HAZARD
+            val hh = r.h.toFloat()
+            val step = hh * 2f
+            var x = r.l - hh
+            while (x < r.r) {
+                path.reset()
+                path.moveTo(x, r.b.toFloat())
+                path.lineTo(x + hh, r.t.toFloat())
+                path.lineTo(x + hh + step / 2f, r.t.toFloat())
+                path.lineTo(x + step / 2f, r.b.toFloat())
+                path.close()
+                c.drawPath(path, fill)
+                x += step
+            }
+            c.restore()
+        }
+
+        /** 3.90 One panel of the frame: its number tab, its title and (when there is something to say) a few lines. */
+        private fun panel(c: Canvas, r: MonitorGrid.Cell, no: Int, title: String, lines: List<String>) {
+            fillRect(c, r, MonitorFrame.PANEL_BG)
+            edge.strokeWidth = 2f
+            c.drawRect(r.l + 1f, r.t + 1f, r.r - 1f, r.b - 1f, edge)
+            val th = a.ui.dp(34)
+            fillRect(c, MonitorGrid.Cell(r.l, r.t, r.l + th, r.t + th), MonitorFrame.FLAG)
+            txt.isFakeBoldText = true
+            txt.textSize = sp(14f)
+            txt.color = Theme.TEXT
+            val d = no.toString()
+            c.drawText(d, r.l + (th - txt.measureText(d)) / 2f, r.t + th / 2f - (txt.ascent() + txt.descent()) / 2f, txt)
+            txt.textSize = sp(15f)
+            txt.color = MonitorFrame.TITLE
+            val tx = r.l + th + a.ui.dp(10).toFloat()
+            val ts = TextUtils.ellipsize(title, txt, maxOf(0f, r.r - tx - a.ui.dp(8)), TextUtils.TruncateAt.END)
+            c.drawText(ts, 0, ts.length, tx, r.t + th / 2f - (txt.ascent() + txt.descent()) / 2f, txt)
+            txt.isFakeBoldText = false
+            edge.strokeWidth = 1f
+            c.drawLine(r.l + th.toFloat(), r.t + th.toFloat(), r.r - 1f, r.t + th.toFloat(), edge)
+            txt.typeface = Typeface.MONOSPACE
+            txt.textSize = sp(12f)
+            txt.color = Theme.TEXT
+            var y = r.t + th + a.ui.dp(26).toFloat()
+            for (s in lines) {
+                if (y > r.b - a.ui.dp(8)) break
+                val e = TextUtils.ellipsize(s, txt, maxOf(0f, r.w - a.ui.dp(24).toFloat()), TextUtils.TruncateAt.END)
+                c.drawText(e, 0, e.length, r.l + a.ui.dp(12).toFloat(), y, txt)
+                y += a.ui.dp(22)
+            }
+            txt.typeface = Typeface.DEFAULT
+        }
+
+        /** 3.90 One FM-1: the frame (header, panels, hazard band) and its screen in the slot. */
+        private fun drawFramed(c: Canvas, t: Tile) {
+            val lay = MonitorFrame.layout(width, height, a.ui.dp(HEAD_DP), a.ui.dp(FOOT_DP), a.ui.dp(GAP_DP), a.ui.dp(MIN_PANEL_DP))
+            // header: three colour tabs, the title, the FM-1's name
+            fillRect(c, lay.head, MonitorFrame.PANEL_BG)
+            val tab = a.ui.dp(6)
+            fillRect(c, MonitorGrid.Cell(a.ui.dp(16), 0, a.ui.dp(76), tab), MonitorFrame.STRIPE_RED)
+            fillRect(c, MonitorGrid.Cell(a.ui.dp(80), 0, a.ui.dp(120), tab), MonitorFrame.STRIPE_ORANGE)
+            fillRect(c, MonitorGrid.Cell(a.ui.dp(124), 0, a.ui.dp(144), tab), MonitorFrame.STRIPE_BLUE)
+            val cy = lay.head.h / 2f
+            txt.isFakeBoldText = true
+            txt.textSize = sp(22f)
+            txt.color = MonitorFrame.TITLE
+            val head = "FM MONITOR"
+            c.drawText(head, a.ui.dp(16).toFloat(), cy - (txt.ascent() + txt.descent()) / 2f + a.ui.dp(4), txt)
+            val after = a.ui.dp(16) + txt.measureText(head) + a.ui.dp(16)
+            txt.isFakeBoldText = false
+            txt.textSize = sp(14f)
+            txt.color = Theme.DIM
+            val nm = TextUtils.ellipsize(t.label, txt, maxOf(0f, width - after - a.ui.dp(220)), TextUtils.TruncateAt.END)
+            c.drawText(nm, 0, nm.length, after, cy - (txt.ascent() + txt.descent()) / 2f + a.ui.dp(4), txt)
+            edge.strokeWidth = 2f
+            c.drawLine(0f, lay.head.b - 1f, width.toFloat(), lay.head.b - 1f, edge)
+            hazard(c, lay.foot)
+            // panels: only what the app knows without sound (the others are frames, waiting)
+            if (lay.panels.size == 4) {
+                val role = a.midi.roleOf(t.id)
+                val sync = listOf("Role: " + if (role != 0) a.midi.roleName(role) else "OFF")
+                val sysinfo = listOf("FM-1: " + t.name, "Modules: " + (tiles.size + more) + " of " + MonitorGrid.MAX)
+                val lines = listOf<List<String>>(emptyList(), sync, emptyList(), sysinfo)
+                for (i in 0..3) panel(c, lay.panels[i], i + 1, MonitorFrame.PANEL_TITLES[i], lines[i])
+            }
+            // the screen in its slot
+            val s = lay.slot
+            if (t.scr.lastPictureMs != 0L && s.w > 0) {
+                if (t.dirty) {
+                    t.dirty = false
+                    t.scr.snapshot(t.buf)
+                    t.bmp.setPixels(t.buf, 0, MirrorCodec.W, 0, 0, MirrorCodec.W, MirrorCodec.H)
+                }
+                dst.set(s.l, s.t, s.r, s.b)
+                c.drawBitmap(t.bmp, src, dst, paint)
+            }
+            edge.strokeWidth = 2f
+            c.drawRect(s.l - 1f, s.t - 1f, s.r + 1f, s.b + 1f, edge)
+            if (t.msg.isNotEmpty()) message(c, s, 14f, t.msg)
         }
 
         private fun sp(v: Float): Float = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, v, resources.displayMetrics)
@@ -335,6 +456,10 @@ class FmMonitor(private val a: MainActivity) {
 
         override fun onDraw(c: Canvas) {
             val list = shown()
+            if (tiles.size == 1 && expanded == null && list.size == 1) {   // 3.90: one FM-1, in its frame
+                drawFramed(c, list[0])
+                return
+            }
             val multi = list.size >= 2
             val cells = cellsFor(list)
             val strip = if (multi) a.ui.dp(STRIP_DP) else 0

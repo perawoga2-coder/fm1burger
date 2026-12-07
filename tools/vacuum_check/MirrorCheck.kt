@@ -1,4 +1,5 @@
 import com.example.fm1burger.MirrorCodec
+import com.example.fm1burger.MonitorFrame
 import com.example.fm1burger.MonitorGrid
 import com.example.fm1burger.MirrorScreen
 import java.io.File
@@ -16,6 +17,8 @@ import java.util.zip.CRC32
  * 3.84 (several FM-1s on a hub): MonitorGrid.kt is compiled with it (add it to the kotlinc line); the cells of 1 to 4 screens
  * on displays of many sizes do not overlap and stay inside; and screens fed in turn, one stream each, do not mix.
  * 3.86: the MOTHER / SLAVE buttons on each screen (MonitorGrid.roleButtons / hitRole) stay in the strip and are found by a tap.
+ * 3.90: the frame round one FM-1's screen (MonitorFrame.kt, add it to the kotlinc line): header, square slot, four panels and
+ * the band are inside the display, do not overlap, and a tall display gets no side panels.
  */
 private var fails = 0
 private fun ok(what: String, good: Boolean) {
@@ -203,6 +206,37 @@ fun main(args: Array<String>) {
             }
             ok("role buttons: inside the strip, apart, found by a tap; name and picture do not hit them" + (if (why.isEmpty()) "" else " ($why)"), good)
         }
+    // 3.90: the frame round one FM-1's screen
+    run {
+        var good = true
+        var why = ""
+        val sizes = listOf(1280 to 800, 2000 to 1200, 2560 to 1600, 1000 to 700, 800 to 1280, 1200 to 1920, 600 to 600, 400 to 300, 100 to 100)
+        for ((w, h) in sizes) {
+            val ly = MonitorFrame.layout(w, h, 72, 10, 10, 170)
+            val all = ArrayList<MonitorGrid.Cell>()
+            all.add(ly.head); all.add(ly.foot); all.add(ly.slot); all.addAll(ly.panels)
+            for (c in all) if (c.l < 0 || c.t < 0 || c.r > w || c.b > h || c.w < 0 || c.h < 0) { good = false; why = "${w}x$h: a part leaves the display" }
+            if (ly.slot.w != ly.slot.h) { good = false; why = "${w}x$h: the slot is not square" }
+            if (ly.slot.w > 0 && (ly.slot.t < ly.head.b || ly.slot.b > ly.foot.t)) { good = false; why = "${w}x$h: the slot is over the header or the band" }
+            if (ly.head.h > 0 && ly.foot.h > 0 && ly.head.b > ly.foot.t) { good = false; why = "${w}x$h: header and band overlap" }
+            if (ly.panels.isNotEmpty() && ly.panels.size != 4) { good = false; why = "${w}x$h: ${ly.panels.size} panels" }
+            val body = ArrayList<MonitorGrid.Cell>(); body.add(ly.slot); body.addAll(ly.panels)
+            for (i in body.indices) for (j in i + 1 until body.size) {
+                val x = body[i]; val y = body[j]
+                if (x.w > 0 && x.h > 0 && y.w > 0 && y.h > 0 && x.l < y.r && y.l < x.r && x.t < y.b && y.t < x.b) { good = false; why = "${w}x$h: parts $i and $j overlap" }
+            }
+            for (p in ly.panels) if (p.w < 170) { good = false; why = "${w}x$h: a panel is narrower than 170" }
+            if (h >= 300 && w >= 400 && ly.slot.w > 0 && Math.abs((ly.slot.l + ly.slot.r) - w) > 1) { good = false; why = "${w}x$h: the slot is not in the middle" }
+        }
+        ok("frame: parts inside the display, apart, the slot square and between the header and the band" + (if (why.isEmpty()) "" else " ($why)"), good)
+        val wide = MonitorFrame.layout(1280, 800, 72, 10, 10, 170)
+        val tall = MonitorFrame.layout(800, 1280, 72, 10, 10, 170)
+        ok("frame: a wide display has 4 panels at the sides, a tall one none", wide.panels.size == 4 && tall.panels.isEmpty())
+        ok("frame: panel 1 and 3 on the left, 2 and 4 on the right, 1 and 2 above 3 and 4",
+            wide.panels[0].r <= wide.slot.l && wide.panels[2].r <= wide.slot.l && wide.panels[1].l >= wide.slot.r && wide.panels[3].l >= wide.slot.r &&
+                wide.panels[0].b <= wide.panels[2].t && wide.panels[1].b <= wide.panels[3].t)
+        ok("frame: the header is 72 high (the EXIT button is 12 + 48)", wide.head.h == 72 && wide.foot.h == 10)
+    }
     println(if (fails == 0) "ALL OK" else "$fails FAILED")
     if (fails != 0) System.exit(1)
 }
