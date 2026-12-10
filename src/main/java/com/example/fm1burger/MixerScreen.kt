@@ -1,7 +1,6 @@
 package com.example.fm1burger
 
 import android.content.Context
-import android.graphics.Color
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
 import android.widget.Button

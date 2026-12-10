@@ -2,6 +2,12 @@
 > แฟ้มที่อ่านบ่อยที่สุด อัปเดตท้ายทุกรอบงาน ของที่เสร็จ+เจ้าของลองแล้ว → เสนอย้ายไป 1-CORE (รอ "โอเค")
 
 ## รุ่นล่าสุด
+- 3.91-lab (versionCode 121): เจ้าของสั่งอ่านหาจุดบกพร่อง โค้ดซ้ำ ของเกินที่ไม่ได้ใช้ แล้วเคลียร์โดยไม่กระทบโครงสร้าง (ไม่เปลี่ยนการทำงาน)
+  - ลบ (ยืนยันด้วยการค้นทั้งโปรเจกต์ว่าไม่มีใครเรียก): `TracksScreen.kt` ทั้งคลาส (343 บรรทัด ไม่เคยถูกสร้างที่ไหน); `MainActivity.cuePart` (ปุ่ม cue เรียก `bank.cue` ตรง); `SliderRow.setEnabled` ใน Ui.kt; import ที่ไม่ใช้ 4 ตัว (`kotlin.math.min` ใน FilterGraph และ MetalGuitar, `android.graphics.Color` ใน MixerScreen)
+  - ลบจาก git: `tools/__pycache__/*.pyc` (ไฟล์ที่ Python สร้างเอง) และเพิ่ม `.gitignore` กันไม่ให้กลับมา
+  - ตรวจแล้ว: สแกนทั้งโปรเจกต์ (ชื่อที่ประกาศแล้วไม่มีใครอ้าง, import ไม่ใช้, บล็อกโค้ดซ้ำ 8 บรรทัดขึ้นไป, ไฟล์เสียง/ทรัพยากร/bank_index ตรงกับที่โค้ดเรียก, ร่องรอย debug/TODO)
+  - **ยังไม่ได้ตรวจ: คอมไพล์และ VacuumCheck (เครือข่ายเซสชันนี้ไม่อนุญาตโหลดตัวคอมไพล์ Kotlin จาก Maven Central); ต้องดู build.yml บน GitHub ว่าผ่าน; ยังไม่ได้ลองบนแท็บเล็ต**
+  - ตั้งใจไม่แตะ: `Pat.LENGTHS`, `MainActivity.TAB_SETUP`, `SynthScreen.currentMode` (ค่าอ้างอิงที่ไม่มีใครเรียก ลบแล้วไม่ได้อะไร); `Fm1SampleLink.clampSec` (มี `@Suppress("unused")` ตั้งใจเก็บ); `StackTrack.catName` (ฟิลด์ของเรคอร์ด STACK ที่อ่านมา); โค้ดซ้ำที่เจอ 5 จุด (resampler แบบ short/float ใน Engine, Biquad ของ Fx กับ MetalGuitar, อีก 3 จุดเล็ก) แต่ละคู่คนละหน้าที่/คนละชนิดข้อมูล รวมแล้วเสี่ยงเปลี่ยนเสียงโดยไม่มีด่านตรวจ
 - 3.90-lab (versionCode 120): เจ้าของสั่ง "ทำแค่กรอบ เอาหน้ามิเรอร์วางในช่องที่ทำรอไว้ ไม่แตะเสียง คงปุ่ม MOTHER/SLAVE ไม่แก้โครงสร้าง" (ยำ 2 ภาพแรกของชุดสี STACK Module เป็นกรอบ FM MONITOR)
   - ทำ: ไฟล์ใหม่ MonitorFrame.kt (คำนวณตำแหน่งล้วน: หัว 72dp, ช่องจอสี่เหลี่ยมจัตุรัส, 4 แผง 1 RECORD / 2 SYNC / 3 SONG MODE / 4 SYSTEM INFO, แถบเหลืองดำล่าง) และ FmMonitor.kt วาดกรอบเฉพาะตอนมี FM-1 เครื่องเดียวและไม่ได้ขยาย; แผง SYNC แสดง Role, SYSTEM INFO แสดงชื่อ FM-1 กับ Modules n of 4, RECORD/SONG MODE เป็นกรอบเปล่ารอ; จอแนวตั้งได้หัว+จอ+แถบ ไม่มีแผงข้าง
   - ไม่แตะ: เสียงทั้งหมด (Fm1Monitor/MonitorFx/Engine), MonitorGrid.kt, MirrorCodec, ปุ่ม MOTHER/SLAVE, ปุ่ม EXIT, โหมด 2-4 เครื่อง (เหมือน 3.89); ไม่มีคลื่น/VU/สเปกตรัม/EQ (รอบหน้าถ้าเจ้าของสั่ง)

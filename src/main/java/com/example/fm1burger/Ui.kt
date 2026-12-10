@@ -72,11 +72,6 @@ class SliderRow(
     }
 
     fun get(): Int = bar.progress
-
-    fun setEnabled(e: Boolean) {
-        bar.isEnabled = e
-        view.alpha = if (e) 1f else 0.45f
-    }
 }
 
 interface Screen {

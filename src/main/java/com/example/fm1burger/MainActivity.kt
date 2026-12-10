@@ -746,17 +746,6 @@ class MainActivity : Activity() {
         if (engine.playing) engine.stop() else engine.play()
     }
 
-    /** A cue button: jump to that part (at the next bar while playing). */
-    fun cuePart(i: Int) {
-        val b = engine.bank
-        if (b.songOn) {
-            b.songOn = false
-            ui.toast("Song mode is off now, you are playing the parts by hand")
-        }
-        if (i == b.cur && !b.loose && b.cueReq < 0) return      // (3.34: a loose screen is not the part: the tap puts the part on)
-        b.cue(i)
-    }
-
     /**
      * Cue slot k (1-6 at the top): an on / off switch of its own for the recording of the part in that slot.
      * Lit = on. Several can be on together; each one starts and stops at the next bar.
