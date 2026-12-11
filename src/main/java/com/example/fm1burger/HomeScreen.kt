@@ -194,6 +194,12 @@ class HomeScreen(private val a: MainActivity) : Screen {
 
     private var rowH = 0
 
+    // 4.01: the bar the lanes' cells show (the same bar as the step editors: Pat.view), when the pattern has more than one
+    private val barRow = ui.row()
+    private val barBtns = ArrayList<Button>()
+    private val followBtn: Button
+    private var seenPage = -1L
+
     init {
         // 3.23: the name, the version, the hint and Reset lanes are in the page bar's row (MainActivity); the lanes
         // take the room, as tall as the screen lets them (48 dp at least)
@@ -202,8 +208,35 @@ class HomeScreen(private val a: MainActivity) : Screen {
         val list = ui.col()
         list.background = ui.bg(Theme.PANEL, 16, Theme.LINE, 1)
         list.setPadding(ui.dp(6), ui.dp(6), ui.dp(6), ui.dp(6))
+        for (k in 0 until Pat.MAX_BARS) {
+            val b = ui.button("${k + 1}") {
+                Pat.view = k
+                Pat.follow = false
+                seenPage = -1L
+                paintBars()
+                for (v in views) v.invalidate()
+            }
+            b.textSize = 12f
+            b.minHeight = 0
+            b.minimumHeight = 0
+            b.setPadding(0, 0, 0, 0)
+            barBtns.add(b)
+            barRow.addView(b, LinearLayout.LayoutParams(ui.dp(40), ui.dp(32)).also { it.marginEnd = ui.dp(4) })
+        }
+        followBtn = ui.button("Follow") {
+            Pat.follow = !Pat.follow
+            seenPage = -1L
+            paintBars()
+        }
+        followBtn.textSize = 12f
+        followBtn.minHeight = 0
+        followBtn.minimumHeight = 0
+        barRow.addView(followBtn, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, ui.dp(32)).also { it.marginStart = ui.dp(6) })
+        barRow.setPadding(ui.dp(4), 0, 0, ui.dp(6))
+        content.addView(barRow, ui.fullWidth(0))
         for (i in 0 until LaneSetup.N) list.addView(buildLane(i))
         content.addView(list, ui.fullWidth(0))
+        paintBars()
         root.viewTreeObserver.addOnGlobalLayoutListener { fitLanes() }
     }
 
@@ -211,7 +244,7 @@ class HomeScreen(private val a: MainActivity) : Screen {
     private fun fitLanes() {
         val h = root.height
         if (h <= 0) return
-        val free = h - ui.dp(8 + 8 + 12) - LaneSetup.N * ui.dp(4)
+        val free = h - ui.dp(8 + 8 + 12) - LaneSetup.N * ui.dp(4) - (if (barRow.visibility == View.VISIBLE) ui.dp(38) else 0)
         val want = (free / LaneSetup.N).coerceIn(ui.dp(48), ui.dp(110))
         if (want == rowH) return
         rowH = want
@@ -271,7 +304,7 @@ class HomeScreen(private val a: MainActivity) : Screen {
         lv.setOnClickListener {
             if (lanes.type[i] == Inst.SAMPLE || lanes.type[i] == Inst.DRUM) StepEditor(a, i).show() else hearLane(i)
         }
-        lv.setOnLongClickListener { hearLane(i); true }
+        lv.setOnLongClickListener { if (!lv.longPressCell()) hearLane(i); true }
         row.addView(lv, LinearLayout.LayoutParams(0, ui.dp(48), 1f))
 
         // 3.83 C: this lane's steps off (asks first); its sound and settings stay
@@ -503,7 +536,40 @@ class HomeScreen(private val a: MainActivity) : Screen {
         for (i in 0 until LaneSetup.N) paintLane(i)
     }
 
+    /** the bar buttons: only when the pattern has more than one bar */
+    private fun paintBars() {
+        val bars = Pat.bars()
+        barRow.visibility = if (bars > 1) View.VISIBLE else View.GONE
+        val vb = Pat.viewBar()
+        for (k in barBtns.indices) {
+            barBtns[k].visibility = if (k < bars) View.VISIBLE else View.GONE
+            ui.styleButton(barBtns[k], k == vb, Theme.TEAL)
+        }
+        ui.styleButton(followBtn, Pat.follow, Theme.TEAL)
+    }
+
+    /** 4.01 COPY \u2192 Q2: everything on Home goes into Q2 of the song (asks first) */
+    fun confirmCopyToQ2() {
+        val b = e.bank
+        if (!b.loose && b.cur == 1) {
+            ui.toast("Home is Q2 already")
+            return
+        }
+        android.app.AlertDialog.Builder(a)
+            .setTitle("Copy Home to Q2")
+            .setMessage(if (b.parts[1].used) "Q2 will be replaced." else "Q2 is empty.")
+            .setPositiveButton("Copy") { _, _ ->
+                b.keep()
+                b.parts[1].copyFrom(if (b.loose) b.work else b.parts[b.cur])
+                ui.toast("Home copied to Q2")
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
     override fun onShow() {
+        seenPage = -1L
+        paintBars()
         refresh()
     }
 
@@ -529,6 +595,17 @@ class HomeScreen(private val a: MainActivity) : Screen {
             }
         }
         if (changed) refresh()
+        // the bar the cells show follows the playing bar (Follow), or the one that was picked
+        if (Pat.follow && e.playing && !e.paused && e.curStep >= 0) {
+            val vb = e.curStep / Pat.slot()
+            if (vb != Pat.view) Pat.view = vb
+        }
+        val page = Pat.len * 100000L + Pat.viewBar() * 1000L + Pat.meter * 10L + (if (Pat.follow) 1L else 0L)
+        if (page != seenPage) {
+            seenPage = page
+            paintBars()
+            for (v in views) v.invalidate()
+        }
         val step = if (e.playing) e.curStep else -1
         val stepChanged = step != lastStep
         lastStep = step
@@ -750,6 +827,11 @@ class LaneView(
     private val lane: Int
 ) : View(ctx) {
 
+    companion object {
+        /** the note of a new Analog synth step (C3) */
+        const val DEF_NOTE = 48
+    }
+
     var muted = false
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
     private val tp = android.text.TextPaint(Paint.ANTI_ALIAS_FLAG)
@@ -847,6 +929,16 @@ class LaneView(
                     dragging = false
                     parent?.requestDisallowInterceptTouchEvent(false)
                     invalidate()
+                    return true
+                }
+                // 4.01: a tap on a cell of a lane that shows its steps places / removes the step (no click)
+                if (ev.actionMasked == MotionEvent.ACTION_UP && !longDone && steppable() &&
+                    abs(ev.x - downX) < slop && abs(ev.y - downY) < slop) {
+                    val cancel = MotionEvent.obtain(ev)
+                    cancel.action = MotionEvent.ACTION_CANCEL
+                    super.onTouchEvent(cancel)
+                    cancel.recycle()
+                    tapCell(ev.x)
                     return true
                 }
             }
@@ -953,6 +1045,142 @@ class LaneView(
         }
     }
 
+    // ---------------- 4.01: the steps of the bar shown, as cells (tap = place / remove, hold = the note) ----------------
+
+    /** The lanes that show their steps as cells: a Sampler (with a sound, not a loop), Drum, Bassline, Analog synth. */
+    private fun steppable(): Boolean = when (lanes.type[lane]) {
+        Inst.SAMPLE -> { val tr = e.tracks[lanes.idx[lane]]; tr.data != null && !tr.loop }
+        Inst.DRUM, Inst.BASS, Inst.SYNTH -> true
+        else -> false
+    }
+
+    private fun nCells(): Int = min(Pat.spb(), Cfg.STEPS)
+
+    private fun cellOn(s: Int): Boolean {
+        if (s !in 0 until Cfg.STEPS) return false
+        val k = lanes.idx[lane]
+        return when (lanes.type[lane]) {
+            Inst.SAMPLE -> e.tracks[k].steps[s].on
+            Inst.DRUM -> e.pads[k].on[s]
+            Inst.BASS -> e.bass.on[s]
+            Inst.SYNTH -> e.analogSeq.has(s)
+            else -> false
+        }
+    }
+
+    private fun noteTxt(n: Int): String =
+        arrayOf("C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B")[Math.floorMod(n, 12)] + (Math.floorDiv(n, 12) - 1)
+
+    /** the note a placed step plays, as text ("" for a Sampler / Drum step) */
+    private fun cellNote(s: Int): String = when (lanes.type[lane]) {
+        Inst.BASS -> noteTxt(e.bass.rootMidi() + e.bass.note[s])
+        Inst.SYNTH -> e.analogSeq.notesAt(s).lastOrNull()?.let { noteTxt(it) } ?: ""
+        else -> ""
+    }
+
+    private fun drawCells(c: Canvas, w: Float, h: Float, col: Int) {
+        val n = nCells()
+        val base = Pat.base()
+        val top = 17f * d
+        val bot = h - 4f * d
+        if (bot - top < 6f * d) return
+        val cw = w / n
+        val playing = if (e.playing) e.curStep else -1
+        val k = lanes.idx[lane]
+        val saveSize = tp.textSize
+        tp.textSize = 9f * d
+        for (i in 0 until n) {
+            val s = base + i
+            if (s >= Cfg.STEPS) break
+            val on = cellOn(s)
+            val beat = Pat.accent(i)
+            r.set(i * cw + 1.5f * d, top, (i + 1) * cw - 1.5f * d, bot)
+            p.style = Paint.Style.FILL
+            if (on) {
+                val lv = if (lanes.type[lane] == Inst.DRUM) e.pads[k].lvl[s].coerceIn(0f, 1f) else 1f
+                p.color = Theme.alpha(col, (120 + 135 * lv).toInt())
+            } else {
+                p.color = Theme.alpha(Theme.NEON, if (beat) 30 else 14)
+            }
+            c.drawRoundRect(r, 3f * d, 3f * d, p)
+            p.style = Paint.Style.STROKE
+            p.strokeWidth = d
+            p.color = if (on) col else Theme.alpha(Theme.NEON, if (beat) 100 else 55)
+            c.drawRoundRect(r, 3f * d, 3f * d, p)
+            p.style = Paint.Style.FILL
+            if (s == playing) {
+                p.color = Theme.alpha(Theme.TEXT, 70)
+                c.drawRoundRect(r, 3f * d, 3f * d, p)
+            }
+            if (on) {
+                val nt = cellNote(s)
+                if (nt.isNotEmpty() && cw > 20f * d) {
+                    tp.color = Theme.onColor(col)
+                    c.drawText(nt, r.centerX() - tp.measureText(nt) / 2f, r.centerY() + 3.5f * d, tp)
+                }
+            }
+        }
+        tp.textSize = saveSize
+    }
+
+    /** a tap on a cell: the step goes on / off (a Bassline / Analog synth step sounds once as it is placed) */
+    private fun tapCell(x: Float) {
+        val n = nCells()
+        val i = ((x / max(1, width)) * n).toInt().coerceIn(0, n - 1)
+        val s = Pat.base() + i
+        if (s !in 0 until Cfg.STEPS) return
+        val k = lanes.idx[lane]
+        when (lanes.type[lane]) {
+            Inst.SAMPLE -> { val st = e.tracks[k].steps[s]; st.on = !st.on }
+            Inst.DRUM -> {
+                val pd = e.pads[k]
+                pd.on[s] = !pd.on[s]
+                if (pd.on[s]) {
+                    if (pd.lvl[s] <= 0.05f) pd.lvl[s] = 1f
+                    e.padHit(k, pd.lvl[s])
+                }
+            }
+            Inst.BASS -> { val b = e.bass; b.on[s] = !b.on[s]; if (b.on[s]) b.previewReq = b.note[s] }
+            Inst.SYNTH -> { val sq = e.analogSeq; if (sq.has(s)) sq.clearStep(s) else sq.set(s, DEF_NOTE, 1) }
+            else -> return
+        }
+        invalidate()
+    }
+
+    /** hold on a placed Bassline / Analog synth step: choose its note. False: nothing to do here (the lane is heard). */
+    fun longPressCell(): Boolean {
+        val t = lanes.type[lane]
+        if (t != Inst.BASS && t != Inst.SYNTH) return false
+        val n = nCells()
+        val i = ((downX / max(1, width)) * n).toInt().coerceIn(0, n - 1)
+        val s = Pat.base() + i
+        if (!cellOn(s)) return false
+        val names: Array<String>
+        val first: Int
+        if (t == Inst.BASS) {
+            first = 0
+            names = Array(25) { noteTxt(e.bass.rootMidi() + it) }
+        } else {
+            first = 36
+            names = Array(49) { noteTxt(36 + it) }
+        }
+        android.app.AlertDialog.Builder(context)
+            .setTitle("Step ${i + 1}: note")
+            .setItems(names) { _, which ->
+                if (t == Inst.BASS) {
+                    e.bass.note[s] = (first + which).coerceIn(0, 24)
+                    e.bass.previewReq = e.bass.note[s]
+                } else {
+                    val cur = e.analogSeq.notesAt(s).lastOrNull() ?: DEF_NOTE
+                    e.analogSeq.transposeStep(s, first + which - cur)
+                }
+                invalidate()
+            }
+            .setNegativeButton("Close", null)
+            .show()
+        return true
+    }
+
     private fun label(c: Canvas, text: String, color: Int) {
         tp.color = color
         c.drawText(text, 8 * d, 14 * d, tp)
@@ -965,6 +1193,7 @@ class LaneView(
         val t = lanes.type[lane]
         val k = lanes.idx[lane]
         val col = if (muted) Theme.FAINT else Inst.color(t)
+        val cells = steppable()
 
         p.style = Paint.Style.FILL
         p.color = Theme.BG
@@ -974,7 +1203,7 @@ class LaneView(
         // beat grid: a faint line every 4 steps
         p.color = Theme.PANEL2
         val nb = 4 * Pat.bars()
-        for (b in 1 until nb) {
+        if (!cells) for (b in 1 until nb) {
             p.color = if (b % 4 == 0) Theme.PANEL3 else Theme.PANEL2
             c.drawRect(w * b / nb - 0.5f, 0f, w * b / nb + 0.5f, h, p)
         }
@@ -994,7 +1223,7 @@ class LaneView(
 
         // the step that is playing
         val step = if (e.playing) e.curStep else -1
-        if (step >= 0 && t != Inst.EMPTY) {
+        if (step >= 0 && t != Inst.EMPTY && !cells) {
             p.color = Theme.alpha(Theme.TEXT, 22)
             c.drawRect(step * w / Pat.len, 0f, (step + 1) * w / Pat.len, h, p)
         }
@@ -1009,7 +1238,8 @@ class LaneView(
                     cacheFloats(dat, wi)
                     drawWave(c, w, h, Theme.alpha(col, 200))
                     // the steps that trigger it, as small marks along the bottom
-                    if (!tr.loop) {
+                    if (cells) drawCells(c, w, h, col)
+                    if (!tr.loop && !cells) {
                         p.color = col
                         for (s in 0 until Pat.len) {
                             if (tr.steps[s].on) c.drawRect(s * w / Pat.len.toFloat() + 2 * d, h - 4 * d, (s + 1) * w / Pat.len.toFloat() - 2 * d, h - 1.5f * d, p)
@@ -1035,11 +1265,11 @@ class LaneView(
                 } else {
                     name += " · no sound"
                 }
-                drawSteps(c, w, h, col, { pad.on[it] }, { pad.lvl[it] })
+                if (cells) drawCells(c, w, h, col) else drawSteps(c, w, h, col, { pad.on[it] }, { pad.lvl[it] })
             }
             Inst.BASS -> {
                 val b = e.bass
-                drawSteps(c, w, h, col, { b.on[it] }, { (b.note[it] + 2) / 26f })
+                if (cells) drawCells(c, w, h, col) else drawSteps(c, w, h, col, { b.on[it] }, { (b.note[it] + 2) / 26f })
             }
             Inst.SYNTH -> {
                 val sq = e.analogSeq
@@ -1048,7 +1278,7 @@ class LaneView(
                 val top = IntArray(Pat.len) { st -> sq.notesAt(st).lastOrNull() ?: -1 }
                 for (v in top) if (v >= 0) { lo = min(lo, v); hi = max(hi, v) }
                 val span = max(12, hi - lo)
-                drawSteps(c, w, h, col, { top[it] >= 0 }, { 0.25f + 0.75f * (top[it] - lo) / span.toFloat() })
+                if (cells) drawCells(c, w, h, col) else drawSteps(c, w, h, col, { top[it] >= 0 }, { 0.25f + 0.75f * (top[it] - lo) / span.toFloat() })
                 if (!sq.enabled) name += " · keyboard only"
             }
             Inst.VOICE -> {

@@ -496,7 +496,7 @@ class MainActivity : Activity() {
         val hxTitle = ui.text("Home  ·  Burger Studio v$ver", 12f, Theme.TEXT, true)
         hxTitle.maxLines = 1
         hxTitle.ellipsize = android.text.TextUtils.TruncateAt.END
-        val hxHint = ui.text("Number: instrument · Icon: its page · Picture: hear · M: mute", 10f, Theme.DIM)
+        val hxHint = ui.text("Number: instrument · Icon: its page · Cell: step · Hold cell: note · Hold lane: hear · M: mute", 10f, Theme.DIM)
         hxHint.maxLines = 1
         hxHint.ellipsize = android.text.TextUtils.TruncateAt.END
         hxText.addView(hxTitle)
@@ -514,6 +514,9 @@ class MainActivity : Activity() {
         }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, ui.dp(40)).also { it.marginStart = ui.dp(8) })
         // 3.83: C ALL: every lane's steps off (asks first)
         hx.addView(ui.button("C all") { homeScreen.confirmClearAll() },
+            LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, ui.dp(40)).also { it.marginStart = ui.dp(8) })
+        // 4.01: everything on Home into Q2 of the song (asks first)
+        hx.addView(ui.button("COPY \u2192 Q2") { homeScreen.confirmCopyToQ2() },
             LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, ui.dp(40)).also { it.marginStart = ui.dp(8) })
         barRow.addView(hx, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1.3f))
         homeBar = hx

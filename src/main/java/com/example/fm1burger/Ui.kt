@@ -25,11 +25,12 @@ import android.widget.Toast
 
 /** The colors of the app. Every screen takes its colors from here. */
 object Theme {
-    val BG = Color.parseColor("#07080B")       // page background (4.00-pro: deeper, like a panel of a device)
-    val PANEL = Color.parseColor("#0F1115")    // cards, header
-    val PANEL2 = Color.parseColor("#171A20")   // buttons, wells
-    val PANEL3 = Color.parseColor("#232730")   // raised / pressed
-    val LINE = Color.parseColor("#2A2F3A")     // thin borders
+    val BG = Color.parseColor("#040B12")       // page background (4.01-pro: deep navy, like a lit instrument panel)
+    val PANEL = Color.parseColor("#091621")    // cards, header
+    val PANEL2 = Color.parseColor("#0E2130")   // buttons, wells
+    val PANEL3 = Color.parseColor("#163246")   // raised / pressed
+    val LINE = Color.parseColor("#1C5A66")     // thin borders: a dim cyan edge light
+    val NEON = Color.parseColor("#2BE3F0")     // the cyan edge light (step cells, bright borders)
     val ACCENT = Color.parseColor("#FF7A2F")
     val TEXT = Color.parseColor("#F2F2F5")
     val DIM = Color.parseColor("#8F8F9C")
