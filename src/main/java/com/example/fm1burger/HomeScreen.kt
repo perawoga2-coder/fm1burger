@@ -954,7 +954,8 @@ class LaneView(
                     return true
                 }
                 // 4.01: a tap on a cell of a lane that shows its steps places / removes the step (no click)
-                if (ev.actionMasked == MotionEvent.ACTION_UP && !longDone && steppable() &&
+                // (4.03: not on the name strip at the top of the lane: a tap there opens the lane's step editor as before)
+                if (ev.actionMasked == MotionEvent.ACTION_UP && !longDone && steppable() && ev.y > 17f * d &&
                     abs(ev.x - downX) < slop && abs(ev.y - downY) < slop) {
                     val cancel = MotionEvent.obtain(ev)
                     cancel.action = MotionEvent.ACTION_CANCEL
@@ -1097,6 +1098,7 @@ class LaneView(
     private fun cellNote(s: Int): String = when (lanes.type[lane]) {
         Inst.BASS -> noteTxt(e.bass.rootMidi() + e.bass.note[s])
         Inst.SYNTH -> e.analogSeq.notesAt(s).lastOrNull()?.let { noteTxt(it) } ?: ""
+        Inst.SAMPLE -> noteTxt(60 + e.tracks[lanes.idx[lane]].steps[s].pitch)
         else -> ""
     }
 
@@ -1191,7 +1193,7 @@ class LaneView(
     /** hold on a placed Bassline / Analog synth step: choose its note. False: nothing to do here (the lane is heard). */
     fun longPressCell(): Boolean {
         val t = lanes.type[lane]
-        if (t != Inst.BASS && t != Inst.SYNTH) return false
+        if (t != Inst.BASS && t != Inst.SYNTH && t != Inst.SAMPLE) return false
         val n = nCells()
         val i = ((downX / max(1, width)) * n).toInt().coerceIn(0, n - 1)
         val s = Pat.base() + i
@@ -1201,6 +1203,10 @@ class LaneView(
         if (t == Inst.BASS) {
             first = 0
             names = Array(25) { noteTxt(e.bass.rootMidi() + it) }
+        } else if (t == Inst.SAMPLE) {
+            // 4.03: the note of a Sampler step is its pitch against the sound's own note (C4 = unchanged), -24 .. +24
+            first = -24
+            names = Array(49) { noteTxt(60 + first + it) + "  (" + (if (first + it > 0) "+" else "") + (first + it) + ")" }
         } else {
             first = 36
             names = Array(49) { noteTxt(36 + it) }
@@ -1211,6 +1217,8 @@ class LaneView(
                 if (t == Inst.BASS) {
                     e.bass.note[s] = (first + which).coerceIn(0, 24)
                     e.bass.previewReq = e.bass.note[s]
+                } else if (t == Inst.SAMPLE) {
+                    e.tracks[lanes.idx[lane]].steps[s].pitch = first + which
                 } else {
                     val cur = e.analogSeq.notesAt(s).lastOrNull() ?: DEF_NOTE
                     e.analogSeq.transposeStep(s, first + which - cur)
