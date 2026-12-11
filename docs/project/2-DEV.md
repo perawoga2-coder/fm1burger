@@ -2,6 +2,13 @@
 > แฟ้มที่อ่านบ่อยที่สุด อัปเดตท้ายทุกรอบงาน ของที่เสร็จ+เจ้าของลองแล้ว → เสนอย้ายไป 1-CORE (รอ "โอเค")
 
 ## รุ่นล่าสุด
+- 4.00-pro (versionCode 122): เจ้าของสั่ง "ทำรุ่นนึง ไม่ต้องทับ v เก่า เก็บไว้เทียบ; จัดวางตามระบบเรา ให้ดูโปรและทำงานง่ายไม่ซ้ำซ้อน; มีปุ่ม back ย้อนกลับ มีโฮม; v เก่าอัดยาก แก้ให้ง่ายขึ้นหน่อย" (แรงบันดาลใจ: DAWless for iPad)
+  - แยกเป็นแอปใหม่: applicationId com.makerhip.burgerstudio.pro ชื่อ "Burger Studio Pro" เลขรุ่น 4.00-pro (release v4.00-pro ไม่ทับ v3.91-lab) ติดตั้งคู่กับ Lab ได้; ข้อมูลแยกกัน ย้ายด้วย BACKUP/RESTORE; INBOX authority ของ Pro = com.makerhip.burgerstudio.pro.inbox (Lab ยังเป็น ...burgerstudio.inbox ที่ 16 Track รู้จัก; สองแอปใช้ authority เดียวกันไม่ได้) → MIX จาก 16 Track เข้า Lab ตามเดิม ยังไม่เข้า Pro
+  - หน้าตา (จุดกลางเท่านั้น: Theme + Ui.kt, ไม่ย้ายตำแหน่งอะไร): พื้นดำลึกขึ้น แผงเรียบขึ้น มุมเหลี่ยมขึ้น (ปุ่ม 10→6dp การ์ด 16→8dp) ขอบบาง หัวหน้าตัวห่างขึ้นเล็กน้อย; ชื่อสีใน Theme เหมือนเดิม
+  - Back: ปุ่ม ‹ Back หน้าแถบเมนู (ซ่อนที่ Home) ย้อนทีละหน้าที่มาจริง (ปุ่ม Back ของ Android ใช้ตัวเดียวกัน; ที่ Home กดอีกครั้ง = ออกแอป); Home มีอยู่แล้ว (ปุ่ม ⌂ Home ในแถบ + ปุ่มลอย)
+  - อัด: หน้าต่างอัด/แซมเปิลมีปุ่ม ■ STOP & SAVE ใหญ่สีแดงในหน้าต่างเอง (เดิมเป็นปุ่มเล็กล่างหน้าต่าง) Cancel ยังอยู่; เสียง/Recorder ไม่แตะ
+  - ยังไม่ได้ตรวจ: คอมไพล์ (ไม่มี Kotlin/Android SDK ที่นี่) รอ build GitHub; ยังไม่ได้ลองบนแท็บเล็ต; ถ้า Android ไม่ให้ลงแพ็กเกจ pro อาจต้องลงทะเบียนชื่อ com.makerhip.burgerstudio.pro ใน Android Developer Console (Google developer verification)
+  - ยังไม่ได้ทำ: ตรวจของซ้ำรายหน้า, แถบสถานะรวมบนสุด (รอเจ้าของดูรุ่นนี้ก่อน)
 - 3.91-lab (versionCode 121): เจ้าของสั่งอ่านหาจุดบกพร่อง โค้ดซ้ำ ของเกินที่ไม่ได้ใช้ แล้วเคลียร์โดยไม่กระทบโครงสร้าง (ไม่เปลี่ยนการทำงาน)
   - ลบ (ยืนยันด้วยการค้นทั้งโปรเจกต์ว่าไม่มีใครเรียก): `TracksScreen.kt` ทั้งคลาส (343 บรรทัด ไม่เคยถูกสร้างที่ไหน); `MainActivity.cuePart` (ปุ่ม cue เรียก `bank.cue` ตรง); `SliderRow.setEnabled` ใน Ui.kt; import ที่ไม่ใช้ 4 ตัว (`kotlin.math.min` ใน FilterGraph และ MetalGuitar, `android.graphics.Color` ใน MixerScreen)
   - ลบจาก git: `tools/__pycache__/*.pyc` (ไฟล์ที่ Python สร้างเอง) และเพิ่ม `.gitignore` กันไม่ให้กลับมา

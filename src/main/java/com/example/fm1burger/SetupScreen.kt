@@ -212,10 +212,10 @@ class SetupScreen(private val a: MainActivity) : Screen {
         } catch (ex: Exception) {
             ""
         }
-        ab.addView(ui.text("Burger Studio Lab $ver · MakerHip", 13f, Theme.TEXT), ui.fullWidth(4))
+        ab.addView(ui.text("Burger Studio Pro $ver · MakerHip", 13f, Theme.TEXT), ui.fullWidth(4))
         ab.addView(ui.text(
-            "This is the experimental 3.x line. It is a separate app with its own projects and sounds, " +
-                "so Burger Studio 2.x and FM1 Burger stay as they are on the same device.\n\n" +
+            "This is the 4.x Pro line: the new look. It is a separate app with its own projects and sounds, " +
+                "so Burger Studio Lab 3.x, 2.x and FM1 Burger stay as they are on the same device (move work over with BACKUP / RESTORE).\n\n" +
                 "The FM renderer follows the open DX7 engine of Google's Music Synthesizer for Android (Apache License 2.0). " +
                 "The drum kit, the FM bank, the guitars and the New Ambient creatures are made for this app.\n\n" +
                 "The Maker Bank's synths and drum kits are rendered from the Burger Studio FM-1 firmware (GPL-3.0, " +

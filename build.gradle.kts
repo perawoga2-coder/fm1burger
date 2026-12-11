@@ -11,11 +11,13 @@ android {
         // Burger Studio is its own app, so it installs next to the old FM1 Burger (1.0) instead of over it
         // 3.66: the Maker Hip release key and a name of Maker Hip's own (registered with Google's developer verification);
         // it installs beside the Lab of before (com.example.burgerstudio.lab, the old key), whose work comes over by RESTORE
-        applicationId = "com.makerhip.burgerstudio.lab"
+        applicationId = "com.makerhip.burgerstudio.pro"   // 4.00-pro: its own app, installs beside Lab 3.91 (com.makerhip.burgerstudio.lab) for comparing
+        // the INBOX authority must be unique per installed app, so Pro has its own (Lab keeps com.makerhip.burgerstudio.inbox)
+        manifestPlaceholders["inboxAuthority"] = "com.makerhip.burgerstudio.pro.inbox"
         minSdk = 23
         targetSdk = 36                                // 3.67: Google Play asks new apps for Android 16
-        versionCode = 121
-        versionName = "3.91-lab"
+        versionCode = 122
+        versionName = "4.00-pro"
     }
 
     // 3.66: every build is signed with the Maker Hip release key (below), the debug build too. (The old fixed debug
@@ -73,11 +75,11 @@ android {
 
 // the APK file carries the version: burgerstudio-lab-v3.43-debug.apk
 base {
-    archivesName.set("burgerstudio-lab-v" + android.defaultConfig.versionName!!.removeSuffix("-lab"))
+    archivesName.set("burgerstudio-pro-v" + android.defaultConfig.versionName!!.removeSuffix("-pro"))
 }
 android.applicationVariants.all {
     outputs.all {
         (this as com.android.build.gradle.internal.api.BaseVariantOutputImpl).outputFileName =
-            "burgerstudio-lab-v" + versionName.removeSuffix("-lab") + (if (buildType.name == "release") "" else "-" + buildType.name) + ".apk"
+            "burgerstudio-pro-v" + versionName.removeSuffix("-pro") + (if (buildType.name == "release") "" else "-" + buildType.name) + ".apk"
     }
 }

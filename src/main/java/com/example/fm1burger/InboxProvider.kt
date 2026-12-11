@@ -26,7 +26,11 @@ import org.json.JSONObject
 class InboxProvider : ContentProvider() {
 
     companion object {
-        const val AUTH = "com.makerhip.burgerstudio.inbox"   // (3.66; com.makerhip.burger.inbox before)
+        // 4.00-pro: the authority follows the installed app (two apps cannot share one authority): Lab keeps the one
+        // 16 Track knows; Pro uses its own (the manifest placeholder inboxAuthority in build.gradle.kts says the same)
+        const val LAB_AUTH = "com.makerhip.burgerstudio.inbox"   // (3.66; com.makerhip.burger.inbox before)
+        fun auth(ctx: Context): String =
+            if (ctx.packageName == "com.makerhip.burgerstudio.lab") LAB_AUTH else ctx.packageName + ".inbox"
         val BOX_COLS = arrayOf("_id", "title", "kind", "bpm", "bars", "meter", "rate", "created", "tracks")
         val TRACK_COLS = arrayOf("idx", "name", "color", "gain", "pan")
         private val ID_OK = Regex("[A-Za-z0-9_-]{1,40}")
@@ -52,7 +56,7 @@ class InboxProvider : ContentProvider() {
         } catch (e: Exception) { null }
 
         fun notifyChanged(ctx: Context) {
-            try { ctx.contentResolver.notifyChange(Uri.parse("content://$AUTH/boxes"), null) } catch (e: Exception) { }
+            try { ctx.contentResolver.notifyChange(Uri.parse("content://${auth(ctx)}/boxes"), null) } catch (e: Exception) { }
         }
     }
 
@@ -60,7 +64,7 @@ class InboxProvider : ContentProvider() {
 
     /** the path as its parts, or null when it is not one of ours (only plain names: no "..", nothing empty) */
     private fun parts(uri: Uri): List<String>? {
-        if (uri.authority != AUTH) return null
+        if (uri.authority != auth(context ?: return null)) return null
         val seg = uri.pathSegments ?: return null
         if (seg.isEmpty() || seg[0] != "boxes") return null
         for (s in seg) if (s.isEmpty() || s == "." || s == ".." || s.contains('/') || s.contains('\\')) return null
@@ -91,7 +95,7 @@ class InboxProvider : ContentProvider() {
             }
             rows.sortByDescending { it[7] as Long }                 // newest first
             val c = cursor(BOX_COLS, projection, rows)
-            try { c.setNotificationUri(ctx.contentResolver, Uri.parse("content://$AUTH/boxes")) } catch (e: Exception) { }
+            try { c.setNotificationUri(ctx.contentResolver, Uri.parse("content://${auth(ctx)}/boxes")) } catch (e: Exception) { }
             return c
         }
         if (seg.size == 3 && seg[2] == "tracks") {

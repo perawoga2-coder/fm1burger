@@ -4,15 +4,15 @@
          (sliders, check boxes, text fields, dialogs) pick up these colors. -->
     <style name="BurgerTheme" parent="@android:style/Theme.Material.NoActionBar">
         <item name="android:colorAccent">#FFFF7A2F</item>
-        <item name="android:colorPrimary">#FF15151B</item>
-        <item name="android:colorPrimaryDark">#FF0B0B0F</item>
+        <item name="android:colorPrimary">#FF0F1115</item>
+        <item name="android:colorPrimaryDark">#FF07080B</item>
         <item name="android:colorControlNormal">#FF8F8F9C</item>
         <item name="android:colorControlActivated">#FFFF7A2F</item>
         <item name="android:colorControlHighlight">#33FFFFFF</item>
-        <item name="android:colorBackground">#FF0B0B0F</item>
+        <item name="android:colorBackground">#FF07080B</item>
         <item name="android:windowBackground">@color/bg</item>
-        <item name="android:statusBarColor">#FF15151B</item>
-        <item name="android:navigationBarColor">#FF0B0B0F</item>
+        <item name="android:statusBarColor">#FF0F1115</item>
+        <item name="android:navigationBarColor">#FF07080B</item>
         <item name="android:textColorPrimary">#FFF2F2F5</item>
         <item name="android:textColorSecondary">#FF8F8F9C</item>
         <item name="android:textColorHint">#FF6B6B78</item>

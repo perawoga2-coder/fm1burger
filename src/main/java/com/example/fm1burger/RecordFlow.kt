@@ -255,6 +255,14 @@ class RecordFlow(private val a: MainActivity) {
         lp.topMargin = ui.dp(10)
         box.addView(bar, lp)
         box.addView(sub)
+        // 4.00-pro: a big STOP & SAVE button in the window itself (it was a small dialog button at the bottom)
+        val stopBtn = ui.button("■  STOP & SAVE") { a.recorder.stop() }
+        stopBtn.textSize = 20f
+        stopBtn.typeface = Ui.BOLD
+        ui.styleButton(stopBtn, true, Theme.RED, 8)
+        val slp = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(72))
+        slp.topMargin = ui.dp(14)
+        box.addView(stopBtn, slp)
 
         val gl = ui.text("", 13f, Theme.TEXT)
         gl.setPadding(0, ui.dp(10), 0, 0)
@@ -289,7 +297,6 @@ class RecordFlow(private val a: MainActivity) {
             .setTitle(title)
             .setView(box)
             .setCancelable(false)
-            .setPositiveButton("STOP & SAVE") { _, _ -> a.recorder.stop() }
             .setNegativeButton("Cancel (throw away)") { _, _ ->
                 discard = true
                 a.recorder.stop()

@@ -25,11 +25,11 @@ import android.widget.Toast
 
 /** The colors of the app. Every screen takes its colors from here. */
 object Theme {
-    val BG = Color.parseColor("#0B0B0F")       // page background
-    val PANEL = Color.parseColor("#15151B")    // cards, header
-    val PANEL2 = Color.parseColor("#22222B")   // buttons, wells
-    val PANEL3 = Color.parseColor("#2C2C37")   // raised / pressed
-    val LINE = Color.parseColor("#2E2E3A")     // thin borders
+    val BG = Color.parseColor("#07080B")       // page background (4.00-pro: deeper, like a panel of a device)
+    val PANEL = Color.parseColor("#0F1115")    // cards, header
+    val PANEL2 = Color.parseColor("#171A20")   // buttons, wells
+    val PANEL3 = Color.parseColor("#232730")   // raised / pressed
+    val LINE = Color.parseColor("#2A2F3A")     // thin borders
     val ACCENT = Color.parseColor("#FF7A2F")
     val TEXT = Color.parseColor("#F2F2F5")
     val DIM = Color.parseColor("#8F8F9C")
@@ -118,7 +118,7 @@ class Ui(private val ctx: Context) {
         }
     }
 
-    fun bg(color: Int, radiusDp: Int = 10, strokeColor: Int = 0, strokeDp: Int = 0): GradientDrawable {
+    fun bg(color: Int, radiusDp: Int = 6, strokeColor: Int = 0, strokeDp: Int = 0): GradientDrawable {
         val g = GradientDrawable()
         g.setColor(color)
         g.cornerRadius = dp(radiusDp).toFloat()
@@ -144,10 +144,10 @@ class Ui(private val ctx: Context) {
 
     /** A page title with a small accent bar in front of it. */
     fun title(s: String, color: Int = Theme.TEXT): TextView {
-        val t = text(s, 18f, color, true)
-        t.letterSpacing = 0.01f
-        val bar = bg(Theme.ACCENT, 2)
-        bar.setSize(dp(4), dp(18))
+        val t = text(s, 17f, color, true)
+        t.letterSpacing = 0.04f
+        val bar = bg(Theme.ACCENT, 1)
+        bar.setSize(dp(3), dp(18))
         t.setCompoundDrawablesRelativeWithIntrinsicBounds(bar, null, null, null)
         t.compoundDrawablePadding = dp(10)
         t.gravity = Gravity.CENTER_VERTICAL
@@ -158,7 +158,7 @@ class Ui(private val ctx: Context) {
      * Colors a button: active = filled with the color, inactive = dark with a thin border.
      * Called many times per second by the screens, so it only rebuilds the drawable when the look changes.
      */
-    fun styleButton(b: Button, active: Boolean, activeColor: Int = Theme.ACCENT, radiusDp: Int = 10) {
+    fun styleButton(b: Button, active: Boolean, activeColor: Int = Theme.ACCENT, radiusDp: Int = 6) {
         val key = if (active) (activeColor.toLong() shl 8) or radiusDp.toLong() or (1L shl 60) else radiusDp.toLong()
         val prev = b.getTag(R.id.burger_style) as? StyleTag
         if (prev != null && prev.key == key && b.background === prev.drawable) return
@@ -206,7 +206,7 @@ class Ui(private val ctx: Context) {
     /** A card: slightly lighter than the page, rounded, with a thin border. */
     fun panel(): LinearLayout {
         val l = col()
-        l.background = bg(Theme.PANEL, 16, Theme.LINE, 1)
+        l.background = bg(Theme.PANEL, 8, Theme.LINE, 1)
         l.setPadding(dp(14), dp(12), dp(14), dp(12))
         return l
     }

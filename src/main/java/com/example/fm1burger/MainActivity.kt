@@ -88,6 +88,10 @@ class MainActivity : Activity() {
     private lateinit var recMixBtn: Button
     private lateinit var recPartBtn: Button
     private var cur = 0
+    // 4.00-pro: the pages we came from (Home is the root): Back goes one page back, not straight to Home
+    private val backStack = ArrayList<Int>()
+    private var backing = false
+    private lateinit var backBtn: Button
     private var syncState = 0   // 0 off, 1 LEAD (the app sends the clock), 2 FOLLOW (the FM-1 is the boss)
     private var syncNote = ""
     private var pendingBytes: ByteArray? = null
@@ -452,6 +456,16 @@ class MainActivity : Activity() {
         // section in showTab); the section buttons are made once, here
         val nav = ui.row()
         nav.setPadding(ui.dp(10), ui.dp(4), ui.dp(2), ui.dp(4))
+        // 4.00-pro: Back (one page back), first in the bar, hidden on Home
+        backBtn = ui.button("‹ Back") { goBack() }
+        backBtn.textSize = 12f
+        backBtn.minHeight = ui.dp(40)
+        backBtn.minimumHeight = ui.dp(40)
+        backBtn.setPadding(ui.dp(12), ui.dp(6), ui.dp(12), ui.dp(6))
+        backBtn.visibility = View.GONE
+        nav.addView(backBtn, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, ui.dp(40)).also {
+            it.marginEnd = ui.dp(10)
+        })
         for (k in SECTION_NAMES.indices) {
             val b = ui.button(SECTION_NAMES[k]) { openSection(k) }
             b.textSize = 12f
@@ -564,14 +578,29 @@ class MainActivity : Activity() {
             fmMonitor.back()                    // 3.84: a screen shown full size goes back among the others first
             return
         }
-        if (cur != TAB_HOME) showTab(TAB_HOME) else super.onBackPressed()
+        if (cur != TAB_HOME) goBack() else super.onBackPressed()
+    }
+
+    /** 4.00-pro: one page back (the page we came from); with nothing to go back to, Home. */
+    fun goBack() {
+        if (cur == TAB_HOME) return
+        var prev = backStack.removeLastOrNull() ?: TAB_HOME
+        while (prev == cur && backStack.isNotEmpty()) prev = backStack.removeAt(backStack.size - 1)
+        backing = true
+        try { showTab(prev) } finally { backing = false }
     }
 
     fun showTab(i0: Int) {
         // Edit and FX are sections of the Sampler page now
         val i = if (i0 == TAB_EDIT || i0 == TAB_FX) TAB_TRACKS else i0
         if (i == TAB_AUTO && !Features.gate(this, Features.AUTOMATION)) return
+        if (i == TAB_HOME) backStack.clear()
+        else if (i != cur && !backing) {
+            if (backStack.lastOrNull() != cur) backStack.add(cur)
+            if (backStack.size > 30) backStack.removeAt(0)
+        }
         cur = i
+        if (::backBtn.isInitialized) backBtn.visibility = if (i == TAB_HOME) View.GONE else View.VISIBLE
         // 3.0: the section, its page bar and the bottom bar
         val sec = sectionOf(i)
         lastInSection[sec] = i
