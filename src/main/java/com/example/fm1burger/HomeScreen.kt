@@ -199,6 +199,7 @@ class HomeScreen(private val a: MainActivity) : Screen {
     private val barBtns = ArrayList<Button>()
     private val followBtn: Button
     private val tieBtn: Button
+    private val noteBtn: Button
     private var seenPage = -1L
 
     init {
@@ -210,8 +211,22 @@ class HomeScreen(private val a: MainActivity) : Screen {
         list.background = ui.bg(Theme.PANEL, 16, Theme.LINE, 1)
         list.setPadding(ui.dp(6), ui.dp(6), ui.dp(6), ui.dp(6))
         // 4.02 T: with T on, dragging along a placed Analog synth step ties it on (a longer note)
+        // 4.04 N: with N on, a tap on a lane opens its note page (Sampler / Drum: the step editor with the piano keys;
+        // Bassline / Analog synth: the synth page); with N off a tap places a step
+        noteBtn = ui.button("N") {
+            LaneView.noteMode = !LaneView.noteMode
+            if (LaneView.noteMode) LaneView.tie = false
+            paintBars()
+            if (LaneView.noteMode) ui.toast("N: tap a lane to open its notes")
+        }
+        noteBtn.textSize = 13f
+        noteBtn.minHeight = 0
+        noteBtn.minimumHeight = 0
+        noteBtn.setPadding(0, 0, 0, 0)
+        barRow.addView(noteBtn, LinearLayout.LayoutParams(ui.dp(44), ui.dp(32)).also { it.marginEnd = ui.dp(6) })
         tieBtn = ui.button("T") {
             LaneView.tie = !LaneView.tie
+            if (LaneView.tie) LaneView.noteMode = false
             paintBars()
             if (LaneView.tie) ui.toast("T: drag along a placed synth step")
         }
@@ -314,7 +329,9 @@ class HomeScreen(private val a: MainActivity) : Screen {
         val lv = LaneView(a, e, lanes, i)
         // 3.27: a tap on a Sampler / Drum lane's picture opens its steps (the FM-1 way); long press: hear it
         lv.setOnClickListener {
-            if (lanes.type[i] == Inst.SAMPLE || lanes.type[i] == Inst.DRUM) StepEditor(a, i).show() else hearLane(i)
+            if (lanes.type[i] == Inst.SAMPLE || lanes.type[i] == Inst.DRUM) StepEditor(a, i).show()
+            else if (LaneView.noteMode) openLane(i)       // 4.04 N: the page where this instrument's notes are made
+            else hearLane(i)
         }
         lv.setOnLongClickListener { if (!lv.longPressCell()) hearLane(i); true }
         row.addView(lv, LinearLayout.LayoutParams(0, ui.dp(48), 1f))
@@ -559,6 +576,7 @@ class HomeScreen(private val a: MainActivity) : Screen {
         followBtn.visibility = if (bars > 1) View.VISIBLE else View.GONE
         ui.styleButton(followBtn, Pat.follow, Theme.TEAL)
         ui.styleButton(tieBtn, LaneView.tie, Theme.ACCENT)
+        ui.styleButton(noteBtn, LaneView.noteMode, Theme.BLUE)
     }
 
     /** 4.01 COPY \u2192 Q2: everything on Home goes into Q2 of the song (asks first) */
@@ -846,6 +864,9 @@ class LaneView(
 
         /** 4.02 T: on = a drag along a placed Analog synth step makes its note longer (instead of the volume drag) */
         @Volatile var tie = false
+
+        /** 4.04 N: on = a tap on a lane opens that lane's note page (the step editor / the synth page) instead of placing a step */
+        @Volatile var noteMode = false
     }
 
     var muted = false
@@ -955,7 +976,7 @@ class LaneView(
                 }
                 // 4.01: a tap on a cell of a lane that shows its steps places / removes the step (no click)
                 // (4.03: not on the name strip at the top of the lane: a tap there opens the lane's step editor as before)
-                if (ev.actionMasked == MotionEvent.ACTION_UP && !longDone && steppable() && ev.y > 17f * d &&
+                if (ev.actionMasked == MotionEvent.ACTION_UP && !longDone && !noteMode && steppable() && ev.y > 17f * d &&
                     abs(ev.x - downX) < slop && abs(ev.y - downY) < slop) {
                     val cancel = MotionEvent.obtain(ev)
                     cancel.action = MotionEvent.ACTION_CANCEL
