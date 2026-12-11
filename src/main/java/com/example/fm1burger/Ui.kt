@@ -177,6 +177,37 @@ class Ui(private val ctx: Context) {
 
     private class StyleTag(val key: Long, val drawable: Drawable)
 
+    /**
+     * 4.06: an outlined button (a dark plate with a bright edge and bright text) in [color]; [oval]: a ring (PLAY).
+     * Like [styleButton]: it only rebuilds the drawable when the look changes.
+     */
+    fun styleOutline(b: Button, color: Int, oval: Boolean = false, cutDp: Int = 9) {
+        val key = (color.toLong() shl 8) or (if (oval) 2L else 1L) or (1L shl 61)
+        val prev = b.getTag(R.id.burger_style) as? StyleTag
+        if (prev != null && prev.key == key && b.background === prev.drawable) return
+        val fill = Color.rgb(Color.red(color) / 9, Color.green(color) / 9, Color.blue(color) / 9)
+        val content: Drawable
+        val mask: Drawable
+        if (oval) {
+            val g = GradientDrawable()
+            g.shape = GradientDrawable.OVAL
+            g.setColor(fill)
+            g.setStroke(dp(3), color)
+            content = g
+            val m = GradientDrawable()
+            m.shape = GradientDrawable.OVAL
+            m.setColor(Color.WHITE)
+            mask = m
+        } else {
+            content = chamfer(fill, cutDp, color, 2)
+            mask = chamfer(Color.WHITE, cutDp)
+        }
+        val d = RippleDrawable(ColorStateList.valueOf(Theme.alpha(Color.WHITE, 40)), content, mask)
+        b.background = d
+        b.setTextColor(color)
+        b.setTag(R.id.burger_style, StyleTag(key, d))
+    }
+
     fun button(s: String, active: Boolean = false, onClick: () -> Unit): Button {
         val b = Button(ctx)
         b.text = s

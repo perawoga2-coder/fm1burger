@@ -182,7 +182,9 @@ class HomeScreen(private val a: MainActivity) : Screen {
     private val ui = a.ui
     private val e = a.engine
     private val lanes = a.lanes
-    override val root = ScrollView(a)
+    private val scroll = ScrollView(a)
+    // 4.06: the N / T / bar row stays at the top; only the lanes scroll under it
+    override val root = LinearLayout(a)
     private val content = ui.col()
     private val numBtns = ArrayList<Button>()
     private val icons = ArrayList<InstIconView>()
@@ -206,7 +208,8 @@ class HomeScreen(private val a: MainActivity) : Screen {
         // 3.23: the name, the version, the hint and Reset lanes are in the page bar's row (MainActivity); the lanes
         // take the room, as tall as the screen lets them (48 dp at least)
         content.setPadding(ui.dp(10), ui.dp(8), ui.dp(10), ui.dp(8))
-        root.addView(content)
+        root.orientation = LinearLayout.VERTICAL
+        scroll.addView(content)
         val list = ui.col()
         list.background = ui.chamfer(Theme.PANEL, 12, Theme.LINE, 1)
         list.setPadding(ui.dp(6), ui.dp(6), ui.dp(6), ui.dp(6))
@@ -260,18 +263,20 @@ class HomeScreen(private val a: MainActivity) : Screen {
         followBtn.minimumHeight = 0
         barRow.addView(followBtn, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, ui.dp(32)).also { it.marginStart = ui.dp(6) })
         barRow.setPadding(ui.dp(4), 0, 0, ui.dp(6))
-        content.addView(barRow, ui.fullWidth(0))
+        barRow.setPadding(ui.dp(14), ui.dp(6), 0, ui.dp(4))
+        root.addView(barRow, ui.fullWidth(0))
+        root.addView(scroll, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
         for (i in 0 until LaneSetup.N) list.addView(buildLane(i))
         content.addView(list, ui.fullWidth(0))
         paintBars()
-        root.viewTreeObserver.addOnGlobalLayoutListener { fitLanes() }
+        scroll.viewTreeObserver.addOnGlobalLayoutListener { fitLanes() }
     }
 
     /** The lanes' height: the page's height shared out (48 .. 110 dp a lane), the buttons in proportion. */
     private fun fitLanes() {
-        val h = root.height
+        val h = scroll.height
         if (h <= 0) return
-        val free = h - ui.dp(8 + 8 + 12) - LaneSetup.N * ui.dp(4) - ui.dp(38)
+        val free = h - ui.dp(8 + 8 + 12) - LaneSetup.N * ui.dp(4)
         val want = (free / LaneSetup.N).coerceIn(ui.dp(48), ui.dp(110))
         if (want == rowH) return
         rowH = want
@@ -1358,7 +1363,7 @@ class LaneView(
             val vx = w * vol
             c.save()
             c.clipRect(0f, 0f, vx, h)
-            p.color = Theme.alpha(col, if (dragging) 80 else 56)
+            p.color = Theme.alpha(col, if (dragging) 80 else 0)
             chamferRect(c, r, 8 * d, p)
             c.restore()
             p.color = Theme.alpha(col, if (dragging) 220 else 110)
@@ -1380,7 +1385,7 @@ class LaneView(
                 val dat = tr.data
                 if (dat != null) {
                     cacheFloats(dat, wi)
-                    drawWave(c, w, h, Theme.alpha(col, 200))
+                    drawWave(c, w, h, Theme.alpha(col, if (cells) 90 else 200))
                     // the steps that trigger it, as small marks along the bottom
                     if (cells) drawCells(c, w, h, col)
                     if (!tr.loop && !cells) {
@@ -1404,7 +1409,7 @@ class LaneView(
                 val dat = pad.data
                 if (dat != null) {
                     cacheFloats(dat, wi)
-                    drawWave(c, w, h, Theme.alpha(col, 70))
+                    drawWave(c, w, h, Theme.alpha(col, 42))
                     name += " · " + pad.name
                 } else {
                     name += " · no sound"

@@ -284,14 +284,14 @@ class MainActivity : Activity() {
         playBtn = ui.button("▶") { togglePlay() }
         playBtn.textSize = 30f
         playBtn.setPadding(0, 0, 0, 0)
-        ui.styleButton(playBtn, true, Theme.GREEN, 30)
+        ui.styleOutline(playBtn, Theme.NEON, true)
         r1.addView(playBtn, LinearLayout.LayoutParams(ui.dp(72), ui.dp(72)).also { it.marginEnd = ui.dp(10) })
         // 3.34: TAKE ALL (Home page only): everything in use goes to a queue slot Q1..Q6, or a slot comes back
         takeBtn = ui.button("TAKE\nALL") { TakeAllPanel(this).show() }
         takeBtn.textSize = 15f
         takeBtn.typeface = Ui.BOLD
         takeBtn.setPadding(0, 0, 0, 0)
-        ui.styleButton(takeBtn, true, Theme.ACCENT, 16)
+        ui.styleOutline(takeBtn, Theme.ACCENT, false, 12)
         r1.addView(takeBtn, LinearLayout.LayoutParams(ui.dp(84), ui.dp(72)).also { it.marginEnd = ui.dp(10) })
 
         // tempo block: − [ BPM 120 ] +
@@ -1561,7 +1561,7 @@ class MainActivity : Activity() {
         val pt = if (engine.playing) "■" else "▶"
         if (playBtn.text.toString() != pt) playBtn.text = pt
         val preparing = engine.playing && engine.prepare >= 0
-        ui.styleButton(playBtn, true, if (!engine.playing) Theme.GREEN else if (preparing) Theme.YELLOW else Theme.RED, 30)
+        ui.styleOutline(playBtn, if (!engine.playing) Theme.NEON else if (preparing) Theme.YELLOW else Theme.RED, true)
         val sb = when (syncState) {
             1 -> "LEAD"
             2 -> "FOLLOW"
