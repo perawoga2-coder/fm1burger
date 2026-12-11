@@ -25,12 +25,12 @@ import android.widget.Toast
 
 /** The colors of the app. Every screen takes its colors from here. */
 object Theme {
-    val BG = Color.parseColor("#040B12")       // page background (4.01-pro: deep navy, like a lit instrument panel)
-    val PANEL = Color.parseColor("#091621")    // cards, header
-    val PANEL2 = Color.parseColor("#0E2130")   // buttons, wells
-    val PANEL3 = Color.parseColor("#163246")   // raised / pressed
-    val LINE = Color.parseColor("#1C5A66")     // thin borders: a dim cyan edge light
-    val NEON = Color.parseColor("#2BE3F0")     // the cyan edge light (step cells, bright borders)
+    val BG = Color.parseColor("#101113")       // page background (4.02-pro: neutral charcoal, a quiet instrument panel)
+    val PANEL = Color.parseColor("#17181B")    // cards, header
+    val PANEL2 = Color.parseColor("#212226")   // buttons, wells
+    val PANEL3 = Color.parseColor("#2E3035")   // raised / pressed
+    val LINE = Color.parseColor("#2A2C31")     // thin borders
+    val NEON = Color.parseColor("#9AA0AA")     // the light edge of an empty step cell (a soft gray)
     val ACCENT = Color.parseColor("#FF7A2F")
     val TEXT = Color.parseColor("#F2F2F5")
     val DIM = Color.parseColor("#8F8F9C")
@@ -159,7 +159,7 @@ class Ui(private val ctx: Context) {
      * Colors a button: active = filled with the color, inactive = dark with a thin border.
      * Called many times per second by the screens, so it only rebuilds the drawable when the look changes.
      */
-    fun styleButton(b: Button, active: Boolean, activeColor: Int = Theme.ACCENT, radiusDp: Int = 6) {
+    fun styleButton(b: Button, active: Boolean, activeColor: Int = Theme.ACCENT, radiusDp: Int = 4) {
         val key = if (active) (activeColor.toLong() shl 8) or radiusDp.toLong() or (1L shl 60) else radiusDp.toLong()
         val prev = b.getTag(R.id.burger_style) as? StyleTag
         if (prev != null && prev.key == key && b.background === prev.drawable) return
@@ -207,7 +207,7 @@ class Ui(private val ctx: Context) {
     /** A card: slightly lighter than the page, rounded, with a thin border. */
     fun panel(): LinearLayout {
         val l = col()
-        l.background = bg(Theme.PANEL, 8, Theme.LINE, 1)
+        l.background = bg(Theme.PANEL, 6, Theme.LINE, 1)
         l.setPadding(dp(14), dp(12), dp(14), dp(12))
         return l
     }

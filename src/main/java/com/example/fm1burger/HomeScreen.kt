@@ -198,6 +198,7 @@ class HomeScreen(private val a: MainActivity) : Screen {
     private val barRow = ui.row()
     private val barBtns = ArrayList<Button>()
     private val followBtn: Button
+    private val tieBtn: Button
     private var seenPage = -1L
 
     init {
@@ -208,6 +209,17 @@ class HomeScreen(private val a: MainActivity) : Screen {
         val list = ui.col()
         list.background = ui.bg(Theme.PANEL, 16, Theme.LINE, 1)
         list.setPadding(ui.dp(6), ui.dp(6), ui.dp(6), ui.dp(6))
+        // 4.02 T: with T on, dragging along a placed Analog synth step ties it on (a longer note)
+        tieBtn = ui.button("T") {
+            LaneView.tie = !LaneView.tie
+            paintBars()
+            if (LaneView.tie) ui.toast("T: drag along a placed synth step")
+        }
+        tieBtn.textSize = 13f
+        tieBtn.minHeight = 0
+        tieBtn.minimumHeight = 0
+        tieBtn.setPadding(0, 0, 0, 0)
+        barRow.addView(tieBtn, LinearLayout.LayoutParams(ui.dp(44), ui.dp(32)).also { it.marginEnd = ui.dp(10) })
         for (k in 0 until Pat.MAX_BARS) {
             val b = ui.button("${k + 1}") {
                 Pat.view = k
@@ -244,7 +256,7 @@ class HomeScreen(private val a: MainActivity) : Screen {
     private fun fitLanes() {
         val h = root.height
         if (h <= 0) return
-        val free = h - ui.dp(8 + 8 + 12) - LaneSetup.N * ui.dp(4) - (if (barRow.visibility == View.VISIBLE) ui.dp(38) else 0)
+        val free = h - ui.dp(8 + 8 + 12) - LaneSetup.N * ui.dp(4) - ui.dp(38)
         val want = (free / LaneSetup.N).coerceIn(ui.dp(48), ui.dp(110))
         if (want == rowH) return
         rowH = want
@@ -539,13 +551,14 @@ class HomeScreen(private val a: MainActivity) : Screen {
     /** the bar buttons: only when the pattern has more than one bar */
     private fun paintBars() {
         val bars = Pat.bars()
-        barRow.visibility = if (bars > 1) View.VISIBLE else View.GONE
         val vb = Pat.viewBar()
         for (k in barBtns.indices) {
-            barBtns[k].visibility = if (k < bars) View.VISIBLE else View.GONE
+            barBtns[k].visibility = if (k < bars && bars > 1) View.VISIBLE else View.GONE
             ui.styleButton(barBtns[k], k == vb, Theme.TEAL)
         }
+        followBtn.visibility = if (bars > 1) View.VISIBLE else View.GONE
         ui.styleButton(followBtn, Pat.follow, Theme.TEAL)
+        ui.styleButton(tieBtn, LaneView.tie, Theme.ACCENT)
     }
 
     /** 4.01 COPY \u2192 Q2: everything on Home goes into Q2 of the song (asks first) */
@@ -830,6 +843,9 @@ class LaneView(
     companion object {
         /** the note of a new Analog synth step (C3) */
         const val DEF_NOTE = 48
+
+        /** 4.02 T: on = a drag along a placed Analog synth step makes its note longer (instead of the volume drag) */
+        @Volatile var tie = false
     }
 
     var muted = false
@@ -851,6 +867,9 @@ class LaneView(
     private var downY = 0f
     private var dragging = false
     private var longDone = false
+    private var tieGesture = false
+    private var tieStep = -1
+    private var tieCell = 0
 
     init {
         tp.textSize = 11f * d
@@ -897,6 +916,9 @@ class LaneView(
     }
 
     override fun onTouchEvent(ev: MotionEvent): Boolean {
+        if (tie || tieGesture) {
+            if (handleTie(ev)) return true
+        }
         when (ev.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 downX = ev.x
@@ -1089,9 +1111,28 @@ class LaneView(
         val k = lanes.idx[lane]
         val saveSize = tp.textSize
         tp.textSize = 9f * d
+        // 4.02: the cells a longer Analog synth note runs over (its tail), joined to the cell it starts on
+        val tail = BooleanArray(n)
+        if (lanes.type[lane] == Inst.SYNTH) {
+            for (i in 0 until n) {
+                val l = synthLen(base + i)
+                for (j in 1 until l) if (i + j < n) tail[i + j] = true
+            }
+        }
         for (i in 0 until n) {
             val s = base + i
             if (s >= Cfg.STEPS) break
+            if (tail[i] && !cellOn(s)) {
+                r.set(i * cw - 0.5f * d, top, (i + 1) * cw - 1.5f * d, bot)
+                p.style = Paint.Style.FILL
+                p.color = Theme.alpha(col, 150)
+                c.drawRoundRect(r, 2f * d, 2f * d, p)
+                if (s == playing) {
+                    p.color = Theme.alpha(Theme.TEXT, 70)
+                    c.drawRoundRect(r, 2f * d, 2f * d, p)
+                }
+                continue
+            }
             val on = cellOn(s)
             val beat = Pat.accent(i)
             r.set(i * cw + 1.5f * d, top, (i + 1) * cw - 1.5f * d, bot)
@@ -1179,6 +1220,63 @@ class LaneView(
             .setNegativeButton("Close", null)
             .show()
         return true
+    }
+
+    private fun cellAt(x: Float): Int = ((x / max(1, width)) * nCells()).toInt().coerceIn(0, nCells() - 1)
+
+    /** the length of the note that starts on step s (0: none), in steps */
+    private fun synthLen(s: Int): Int {
+        val sq = e.analogSeq
+        var l = 0
+        for (n in sq.notesAt(s)) l = max(l, sq.lenAt(s, n))
+        return l
+    }
+
+    /**
+     * 4.02 T: with T on, a finger put on a placed Analog synth step and dragged forward makes its note longer (back:
+     * shorter). Other lanes: nothing happens (their length is set on their own page). True: the touch is used here.
+     */
+    private fun handleTie(ev: MotionEvent): Boolean {
+        when (ev.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                tieGesture = false
+                tieStep = -1
+                if (!steppable()) return false
+                tieGesture = true
+                if (lanes.type[lane] != Inst.SYNTH) {
+                    android.widget.Toast.makeText(context, "T: Analog synth lanes only", android.widget.Toast.LENGTH_SHORT).show()
+                    return true
+                }
+                val c = cellAt(ev.x)
+                val s = Pat.base() + c
+                if (s in 0 until Cfg.STEPS && cellOn(s)) {
+                    tieStep = s
+                    tieCell = c
+                    parent?.requestDisallowInterceptTouchEvent(true)
+                }
+                return true
+            }
+            MotionEvent.ACTION_MOVE -> {
+                if (!tieGesture) return false
+                if (tieStep >= 0) {
+                    val len = (cellAt(ev.x) - tieCell + 1).coerceIn(1, min(AnalogSeq.MAX_LEN, nCells() - tieCell))
+                    if (len != synthLen(tieStep)) {
+                        e.analogSeq.setStepLen(tieStep, len)
+                        invalidate()
+                    }
+                }
+                return true
+            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                if (!tieGesture) return false
+                tieGesture = false
+                tieStep = -1
+                parent?.requestDisallowInterceptTouchEvent(false)
+                invalidate()
+                return true
+            }
+        }
+        return tieGesture
     }
 
     private fun label(c: Canvas, text: String, color: Int) {
