@@ -25,12 +25,12 @@ import android.widget.Toast
 
 /** The colors of the app. Every screen takes its colors from here. */
 object Theme {
-    val BG = Color.parseColor("#101113")       // page background (4.02-pro: neutral charcoal, a quiet instrument panel)
-    val PANEL = Color.parseColor("#17181B")    // cards, header
-    val PANEL2 = Color.parseColor("#212226")   // buttons, wells
-    val PANEL3 = Color.parseColor("#2E3035")   // raised / pressed
-    val LINE = Color.parseColor("#2A2C31")     // thin borders
-    val NEON = Color.parseColor("#9AA0AA")     // the light edge of an empty step cell (a soft gray)
+    val BG = Color.parseColor("#03060C")       // page background (4.05-pro: near black with a blue tint, a lit device panel)
+    val PANEL = Color.parseColor("#07101A")    // cards, header
+    val PANEL2 = Color.parseColor("#0B1A27")   // buttons, wells
+    val PANEL3 = Color.parseColor("#14364A")   // raised / pressed
+    val LINE = Color.parseColor("#1A5560")     // thin edge lines: a dim cyan
+    val NEON = Color.parseColor("#29E6F2")     // the bright cyan edge light (step cells, readouts)
     val ACCENT = Color.parseColor("#FF7A2F")
     val TEXT = Color.parseColor("#F2F2F5")
     val DIM = Color.parseColor("#8F8F9C")
@@ -128,10 +128,14 @@ class Ui(private val ctx: Context) {
     }
 
     /** A background that shows a soft ripple when it is touched. */
-    fun touchBg(content: Drawable, radiusDp: Int): Drawable {
-        val mask = bg(Color.WHITE, radiusDp)
+    fun touchBg(content: Drawable, radiusDp: Int, cutDp: Int = -1): Drawable {
+        val mask: Drawable = if (cutDp >= 0) chamfer(Color.WHITE, cutDp) else bg(Color.WHITE, radiusDp)
         return RippleDrawable(ColorStateList.valueOf(Theme.alpha(Color.WHITE, 40)), content, mask)
     }
+
+    /** 4.05: a plate with cut corners (see ChamferDrawable) */
+    fun chamfer(color: Int, cutDp: Int, strokeColor: Int = 0, strokeDp: Int = 0): Drawable =
+        ChamferDrawable(color, strokeColor, dp(strokeDp).toFloat(), dp(cutDp).toFloat())
 
     fun text(s: String, size: Float = 14f, color: Int = Theme.TEXT, bold: Boolean = false): TextView {
         val t = TextView(ctx)
@@ -163,8 +167,9 @@ class Ui(private val ctx: Context) {
         val key = if (active) (activeColor.toLong() shl 8) or radiusDp.toLong() or (1L shl 60) else radiusDp.toLong()
         val prev = b.getTag(R.id.burger_style) as? StyleTag
         if (prev != null && prev.key == key && b.background === prev.drawable) return
-        val content = if (active) bg(activeColor, radiusDp) else bg(Theme.PANEL2, radiusDp, Theme.LINE, 1)
-        val d = touchBg(content, radiusDp)
+        val cut = if (radiusDp >= 12) 9 else 5
+        val content = if (active) chamfer(activeColor, cut) else chamfer(Theme.PANEL2, cut, Theme.LINE, 1)
+        val d = touchBg(content, radiusDp, cut)
         b.background = d
         b.setTextColor(if (active) Theme.onColor(activeColor) else Theme.TEXT)
         b.setTag(R.id.burger_style, StyleTag(key, d))
@@ -207,7 +212,7 @@ class Ui(private val ctx: Context) {
     /** A card: slightly lighter than the page, rounded, with a thin border. */
     fun panel(): LinearLayout {
         val l = col()
-        l.background = bg(Theme.PANEL, 6, Theme.LINE, 1)
+        l.background = chamfer(Theme.PANEL, 8, Theme.LINE, 1)
         l.setPadding(dp(14), dp(12), dp(14), dp(12))
         return l
     }

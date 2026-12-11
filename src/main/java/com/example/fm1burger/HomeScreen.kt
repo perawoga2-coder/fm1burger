@@ -208,7 +208,7 @@ class HomeScreen(private val a: MainActivity) : Screen {
         content.setPadding(ui.dp(10), ui.dp(8), ui.dp(10), ui.dp(8))
         root.addView(content)
         val list = ui.col()
-        list.background = ui.bg(Theme.PANEL, 16, Theme.LINE, 1)
+        list.background = ui.chamfer(Theme.PANEL, 12, Theme.LINE, 1)
         list.setPadding(ui.dp(6), ui.dp(6), ui.dp(6), ui.dp(6))
         // 4.02 T: with T on, dragging along a placed Analog synth step ties it on (a longer note)
         // 4.04 N: with N on, a tap on a lane opens its note page (Sampler / Drum: the step editor with the piano keys;
@@ -532,10 +532,10 @@ class HomeScreen(private val a: MainActivity) : Screen {
         val col = Inst.color(t)
         val num = numBtns[i]
         if (t == Inst.EMPTY) {
-            num.background = ui.touchBg(ui.bg(Theme.PANEL2, 12, Theme.LINE, 1), 12)
+            num.background = ui.touchBg(ui.chamfer(Theme.PANEL2, 8, Theme.LINE, 1), 12, 8)
             num.setTextColor(Theme.DIM)
         } else {
-            num.background = ui.touchBg(ui.bg(col, 12), 12)
+            num.background = ui.touchBg(ui.chamfer(col, 8), 12, 8)
             num.setTextColor(Theme.onColor(col))
         }
         icons[i].kind = t
@@ -873,6 +873,23 @@ class LaneView(
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
     private val tp = android.text.TextPaint(Paint.ANTI_ALIAS_FLAG)
     private val r = RectF()
+    private val cp = Path()
+
+    /** 4.05: a rectangle with its corners cut off */
+    private fun chamferRect(c: Canvas, rc: RectF, cut: Float, paint: Paint) {
+        val k = min(cut, min(rc.width(), rc.height()) / 2f).coerceAtLeast(0f)
+        cp.reset()
+        cp.moveTo(rc.left + k, rc.top)
+        cp.lineTo(rc.right - k, rc.top)
+        cp.lineTo(rc.right, rc.top + k)
+        cp.lineTo(rc.right, rc.bottom - k)
+        cp.lineTo(rc.right - k, rc.bottom)
+        cp.lineTo(rc.left + k, rc.bottom)
+        cp.lineTo(rc.left, rc.bottom - k)
+        cp.lineTo(rc.left, rc.top + k)
+        cp.close()
+        c.drawPath(cp, paint)
+    }
     private val d = resources.displayMetrics.density
 
     // waveform cache: min / max per screen column, rebuilt when the sound or the width changes
@@ -1149,10 +1166,10 @@ class LaneView(
                 r.set(i * cw - 0.5f * d, top, (i + 1) * cw - 1.5f * d, bot)
                 p.style = Paint.Style.FILL
                 p.color = Theme.alpha(col, 150)
-                c.drawRoundRect(r, 2f * d, 2f * d, p)
+                chamferRect(c, r, 2f * d, p)
                 if (s == playing) {
                     p.color = Theme.alpha(Theme.TEXT, 70)
-                    c.drawRoundRect(r, 2f * d, 2f * d, p)
+                    chamferRect(c, r, 2f * d, p)
                 }
                 continue
             }
@@ -1166,15 +1183,15 @@ class LaneView(
             } else {
                 p.color = Theme.alpha(Theme.NEON, if (beat) 30 else 14)
             }
-            c.drawRoundRect(r, 3f * d, 3f * d, p)
+            chamferRect(c, r, 3f * d, p)
             p.style = Paint.Style.STROKE
             p.strokeWidth = d
             p.color = if (on) col else Theme.alpha(Theme.NEON, if (beat) 100 else 55)
-            c.drawRoundRect(r, 3f * d, 3f * d, p)
+            chamferRect(c, r, 3f * d, p)
             p.style = Paint.Style.FILL
             if (s == playing) {
                 p.color = Theme.alpha(Theme.TEXT, 70)
-                c.drawRoundRect(r, 3f * d, 3f * d, p)
+                chamferRect(c, r, 3f * d, p)
             }
             if (on) {
                 val nt = cellNote(s)
@@ -1325,7 +1342,7 @@ class LaneView(
         p.style = Paint.Style.FILL
         p.color = Theme.BG
         r.set(0f, 0f, w, h)
-        c.drawRoundRect(r, 10 * d, 10 * d, p)
+        chamferRect(c, r, 8 * d, p)
 
         // beat grid: a faint line every 4 steps
         p.color = Theme.PANEL2
@@ -1342,7 +1359,7 @@ class LaneView(
             c.save()
             c.clipRect(0f, 0f, vx, h)
             p.color = Theme.alpha(col, if (dragging) 80 else 56)
-            c.drawRoundRect(r, 10 * d, 10 * d, p)
+            chamferRect(c, r, 8 * d, p)
             c.restore()
             p.color = Theme.alpha(col, if (dragging) 220 else 110)
             c.drawRect(max(0f, vx - d), 0f, max(d, vx), h, p)
@@ -1475,14 +1492,14 @@ class LaneView(
                 p.strokeWidth = d
                 p.color = Theme.LINE
                 r.set(d, d, w - d, h - d)
-                c.drawRoundRect(r, 10 * d, 10 * d, p)
+                chamferRect(c, r, 8 * d, p)
                 p.style = Paint.Style.FILL
                 name = "Empty · tap the number to choose an instrument"
             }
         }
         if (muted && t != Inst.EMPTY) name += " · muted"
         // while a finger sets the volume: its value, at the right of the lane
-        var room = w - 16 * d
+        var room = w - 16 * d - (if (vol >= 0f) 70 * d else 0f)
         if (dragging && vol >= 0f) {
             val txt = "${(vol * 100f + 0.5f).toInt()} %"
             tp.textSize = 15f * d
@@ -1499,5 +1516,16 @@ class LaneView(
         }
         label(c, TextUtils.ellipsize(name, tp, max(0f, room), TextUtils.TruncateAt.END).toString(),
             if (t == Inst.EMPTY) Theme.FAINT else Theme.TEXT)
+        // 4.05: the lane's level as 10 LEDs at the right of the name strip (drag along the lane to set it)
+        if (vol >= 0f && !dragging) {
+            val lit = (vol * 10f + 0.5f).toInt()
+            p.style = Paint.Style.FILL
+            for (i in 0 until 10) {
+                val x = w - (10 - i) * 6.5f * d - 4f * d
+                val base = if (i < 6) Theme.GREEN else if (i < 8) Theme.YELLOW else Theme.RED
+                p.color = if (i < lit && !muted) base else Theme.alpha(base, 40)
+                c.drawRect(x, 5f * d, x + 5f * d, 11f * d, p)
+            }
+        }
     }
 }

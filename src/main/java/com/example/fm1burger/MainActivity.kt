@@ -296,7 +296,7 @@ class MainActivity : Activity() {
 
         // tempo block: − [ BPM 120 ] +
         val tempo = ui.row()
-        tempo.background = ui.bg(Theme.PANEL2, 14, Theme.LINE, 1)
+        tempo.background = ui.chamfer(Theme.PANEL2, 10, Theme.LINE, 1)
         tempo.setPadding(ui.dp(4), ui.dp(2), ui.dp(4), ui.dp(2))
         val minus = ui.button("−") { changeBpm(-1) }
         minus.setOnLongClickListener {
@@ -319,7 +319,8 @@ class MainActivity : Activity() {
         val bpmLabel = ui.text("BPM", 9f, Theme.DIM, true)
         bpmLabel.letterSpacing = 0.15f
         bpmLabel.gravity = android.view.Gravity.CENTER
-        bpmText = ui.text("120", 20f, Theme.TEXT, true)
+        bpmText = ui.text("120", 22f, Theme.NEON, true)
+        bpmText.typeface = android.graphics.Typeface.MONOSPACE
         bpmText.gravity = android.view.Gravity.CENTER
         bpmText.setOnClickListener { bpmDialog() }
         bpmBox.addView(bpmLabel)
@@ -363,7 +364,7 @@ class MainActivity : Activity() {
         // status line in a soft pill, the two record buttons next to it
         val r2 = ui.row()
         val statusBox = ui.row()
-        statusBox.background = ui.bg(Theme.BG, 12)
+        statusBox.background = ui.chamfer(Theme.BG, 8, Theme.LINE, 1)
         statusBox.setPadding(ui.dp(10), ui.dp(6), ui.dp(10), ui.dp(6))
         statusDot = View(this)
         statusDot.background = ui.bg(Theme.FAINT, 4)
