@@ -39,6 +39,9 @@ interface RollModel {
  */
 class PianoRollView(ctx: Context, private val model: RollModel) : View(ctx) {
 
+    /** 4.08: the color of the notes (the instrument's color) */
+    var color = Theme.ACCENT
+
     companion object {
         const val ROWS = 25
         private val NAMES = arrayOf("C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B")
@@ -133,7 +136,7 @@ class PianoRollView(ctx: Context, private val model: RollModel) : View(ctx) {
             val f = model.flags(s)
             val col = when {
                 f and 1 != 0 -> Theme.YELLOW
-                else -> Theme.ACCENT
+                else -> color
             }
             if (n < low || n >= low + ROWS) {
                 // outside the view: a small mark at the top / bottom edge
@@ -239,16 +242,26 @@ class PianoRollPanel(a: MainActivity, title: String, model: RollModel, help: Str
     val view: LinearLayout = ui.panel()
     val roll = PianoRollView(a, model)
     private val range: TextView
+    private lateinit var titleView: TextView
+
+    /** 4.08: the notes and the title take the instrument's color */
+    fun tint(c: Int) {
+        roll.color = c
+        titleView.setTextColor(c)
+        roll.invalidate()
+    }
 
     init {
         if (expand != null) {
             // 3.32: ⤢ opens the full-screen keyboard on this instrument
             val tr = ui.row()
-            tr.addView(ui.text(title, 14f, Theme.ACCENT, true), ui.w(1f, 0))
+            titleView = ui.text(title, 14f, Theme.ACCENT, true)
+            tr.addView(titleView, ui.w(1f, 0))
             tr.addView(ui.button("⤢") { expand() }, ui.w(0f, 0))
             view.addView(tr)
         } else {
-            view.addView(ui.text(title, 14f, Theme.ACCENT, true))
+            titleView = ui.text(title, 14f, Theme.ACCENT, true)
+            view.addView(titleView)
         }
         view.addView(ui.text(help, 12f, Theme.DIM), ui.fullWidth(2))
         val r = ui.row()

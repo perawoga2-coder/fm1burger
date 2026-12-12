@@ -2,6 +2,11 @@
 > แฟ้มที่อ่านบ่อยที่สุด อัปเดตท้ายทุกรอบงาน ของที่เสร็จ+เจ้าของลองแล้ว → เสนอย้ายไป 1-CORE (รอ "โอเค")
 
 ## รุ่นล่าสุด
+- 4.08-pro (versionCode 130): เจ้าของสั่งทำสีส่วนที่ 4.07 ยังไม่ได้ทำทันที:
+  - PianoRoll.kt: PianoRollView.color + PianoRollPanel.tint(): โน้ตและหัวข้อ Piano roll ของ Bassline เป็นฟ้า, ของ Analog synth เป็นม่วง (SynthScreen เรียก tint)
+  - PrepareBar.kt: ปุ่ม Play ในหน้าเครื่อง (Drum steps, Bassline, Analog synth, Guitars, New Ambient) เป็นสีของเครื่องนั้นตอนเล่น (เดิมส้ม); ตอน PREPARE ยังเหลือง
+  - หน้า Guitars: ช่องสเต็ปใช้สีเครื่องอยู่แล้วตั้งแต่ก่อนหน้า (ไม่แก้); หัวข้อ Steps/Tuning/Amp ยังส้ม
+  - ไม่แตะเสียง/Engine; ยังไม่ได้ตรวจ: คอมไพล์ (รอ build), ลองบนแท็บเล็ต
 - 4.07-pro (versionCode 129): เจ้าของสั่ง "จัดการเรื่องสีประจำให้แต่ละแทร็กให้ชัดเจน" → เครื่องดนตรีหนึ่งชนิดใช้สีเดียวกันทั้งแอป (Inst.color: Drum แดง, Bass ฟ้า, Synth ม่วง, Voice ชมพู ฯลฯ ตรงกับเลนบน Home):
   - MainActivity: แท็บ Drum steps / Bassline / Analog synth / Voice / Song / New Ambient / Guitars เป็นสีของเครื่อง (เปิดอยู่ = ทึบสีนั้น, ไม่ได้เปิด = ตัวอักษรสีนั้น); แท็บอื่นยังส้ม
   - PadsScreen: ช่องสเต็ปที่ติดของ Drum เป็นสีแดง (เดิมส้ม), หัวข้อเป็นสี Drum; SynthScreen: ช่อง Bass เป็นสีฟ้า, หัวข้อ Bass/Synth ตามสีเครื่อง; VoiceScreen: หัวข้อเป็นสี Voice

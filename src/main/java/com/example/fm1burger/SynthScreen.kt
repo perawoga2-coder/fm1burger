@@ -278,6 +278,7 @@ class SynthScreen(private val a: MainActivity, private val fixed: Int = -1) : Sc
         bassRoll = PianoRollPanel(a, "Piano roll", bassModel,
             "Tap a cell for a note, tap the note again to remove it. Hold a note: accent (yellow) → slide (teal line) → both → none. " +
                 "It shows the bar picked with the bar buttons at the top.", false, prep) { bigKeys(true) }
+        bassRoll.tint(Inst.color(Inst.BASS))
         bassRoll.roll.onSelect = { st -> selStep = st }
         bassBox.addView(bassRoll.view, ui.fullWidth(10))
 
@@ -564,6 +565,7 @@ class SynthScreen(private val a: MainActivity, private val fixed: Int = -1) : Sc
             "Tap cells for notes: several on one step make a chord. Tap a note again to remove it. Drag a note sideways to make it longer. " +
                 "The chord type above is added to every note (use Single for your own chords). It shows the bar picked with the bar buttons at the top.",
             true, prep) { bigKeys(false) }
+        synthRoll.tint(Inst.color(Inst.SYNTH))
         synthRoll.roll.onSelect = { st -> seqPanel.selected = st }
         synthRoll.fitTo(48)
         anaBox.addView(synthRoll.view, ui.fullWidth(8))

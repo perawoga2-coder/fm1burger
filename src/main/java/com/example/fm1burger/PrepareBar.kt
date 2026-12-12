@@ -138,7 +138,17 @@ class PrepareBar(private val a: MainActivity, withTransport: Boolean, private va
         if (key == lastKey) return
         lastKey = key
         ui.styleButton(pButton, on, Theme.YELLOW)
-        playBtn?.let { ui.styleButton(it, e.playing && (alone || (!on && e.prepare < 0)), if (alone) Theme.YELLOW else Theme.ACCENT) }
+        // 4.08: the Play button wears the color of the instrument whose page it is on
+        val tint = when (p) {
+            Engine.PREP_PADS -> Inst.color(Inst.DRUM)
+            Engine.PREP_BASS -> Inst.color(Inst.BASS)
+            Engine.PREP_SYNTH -> Inst.color(Inst.SYNTH)
+            Engine.PREP_RHYTHM -> Inst.color(Inst.RHYTHM)
+            Engine.PREP_RIFF -> Inst.color(Inst.RIFF)
+            Engine.PREP_AMBIENT -> Inst.color(Inst.AMBIENT)
+            else -> Theme.ACCENT
+        }
+        playBtn?.let { ui.styleButton(it, e.playing && (alone || (!on && e.prepare < 0)), if (alone) Theme.YELLOW else tint) }
         stopBtn?.let { ui.styleButton(it, false) }
         hint.visibility = if (on) View.VISIBLE else View.GONE
         hint.text = "PREPARE: ▶ plays only ${Engine.prepName(p)}. Nothing else plays, no MIDI start, not recorded."
