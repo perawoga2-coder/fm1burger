@@ -136,7 +136,7 @@ class PadsScreen(private val a: MainActivity) : Screen {
 
     private fun buildEffects() {
         val p = ui.panel()
-        p.addView(ui.text("Drum volume and effects (all drums together)", 14f, Theme.ACCENT, true))
+        p.addView(ui.text("Drum volume and effects (all drums together)", 14f, Inst.color(Inst.DRUM), true))
         heavyS = ui.slider("HEAVY: weight, punch and density", 100, (e.drumHeavy.amount * 100f).toInt(),
             { if (it == 0) "off" else if (it > 80) "crushing" else "$it%" }) { v ->
             e.drumHeavy.amount = v / 100f
@@ -310,7 +310,7 @@ class PadsScreen(private val a: MainActivity) : Screen {
         val s = Pat.base() + c
         val p = e.pads[pi(r)]
         val base = if (p.on[s]) {
-            alphaColor(Theme.ACCENT, (70 + 185 * p.lvl[s]).toInt())
+            alphaColor(Inst.color(Inst.DRUM), (70 + 185 * p.lvl[s]).toInt())
         } else if (Pat.beatOf(c) % 2 == 0) {
             Theme.PANEL2
         } else {

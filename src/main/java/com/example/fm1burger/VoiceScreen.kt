@@ -82,7 +82,7 @@ class VoiceScreen(private val a: MainActivity) : Screen {
         wave.ch = v
         content.addView(wave, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(110)))
 
-        content.addView(ui.text("Room", 14f, Theme.ACCENT, true), ui.fullWidth(10))
+        content.addView(ui.text("Room", 14f, Inst.color(Inst.VOICE), true), ui.fullWidth(10))
         val rr = ui.row()
         for (i in VocalChannel.PRESET_NAMES.indices) {
             val b = ui.button(VocalChannel.PRESET_NAMES[i]) {
@@ -102,7 +102,7 @@ class VoiceScreen(private val a: MainActivity) : Screen {
         )
 
         val panel = ui.panel()
-        panel.addView(ui.text("Voice sound", 14f, Theme.ACCENT, true))
+        panel.addView(ui.text("Voice sound", 14f, Inst.color(Inst.VOICE), true))
         panel.addView(
             sliderLine(
                 slider("Mic boost", { v.micGain }, { v.micGain = it }),
@@ -128,7 +128,7 @@ class VoiceScreen(private val a: MainActivity) : Screen {
         content.addView(panel, ui.fullWidth(8))
 
         val np = ui.panel()
-        np.addView(ui.text("Noise cleaning", 14f, Theme.ACCENT, true))
+        np.addView(ui.text("Noise cleaning", 14f, Inst.color(Inst.VOICE), true))
         np.addView(
             ui.text(
                 "Noise gate: raise it until the background noise disappears when you are quiet " +
@@ -148,7 +148,7 @@ class VoiceScreen(private val a: MainActivity) : Screen {
         content.addView(np, ui.fullWidth(8))
 
         val ep = ui.panel()
-        ep.addView(ui.text("Equalizer (frequency graph)", 14f, Theme.ACCENT, true))
+        ep.addView(ui.text("Equalizer (frequency graph)", 14f, Inst.color(Inst.VOICE), true))
         ep.addView(
             ui.text(
                 "Blue = your voice now. Orange = the equalizer. Drag a dot: left/right = frequency, up/down = louder/quieter. " +
@@ -167,7 +167,7 @@ class VoiceScreen(private val a: MainActivity) : Screen {
         ep.addView(pr, ui.fullWidth(4))
         content.addView(ep, ui.fullWidth(8))
 
-        content.addView(ui.text("Record a voice take", 14f, Theme.ACCENT, true), ui.fullWidth(10))
+        content.addView(ui.text("Record a voice take", 14f, Inst.color(Inst.VOICE), true), ui.fullWidth(10))
         content.addView(
             ui.text(
                 "Saves your dry voice (no room effect) as a sample in the Maker Bank. " +

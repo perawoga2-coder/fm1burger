@@ -655,12 +655,27 @@ class MainActivity : Activity() {
         tabBtns.forEachIndexed { idx, b -> styleTab(b, idx == cur) }
     }
 
+    /** 4.07: an instrument's page wears that instrument's color (same as its lane on Home); the other tabs stay orange. */
+    private fun tabColor(idx: Int): Int = when (idx) {
+        TAB_PADS -> Inst.color(Inst.DRUM)
+        TAB_BASS -> Inst.color(Inst.BASS)
+        TAB_SYNTH -> Inst.color(Inst.SYNTH)
+        TAB_VOICE -> Inst.color(Inst.VOICE)
+        TAB_SONG -> Inst.color(Inst.SONG)
+        TAB_AMBIENT -> Inst.color(Inst.AMBIENT)
+        TAB_GUITAR -> Inst.color(Inst.RHYTHM)
+        else -> Theme.ACCENT
+    }
+
     private fun styleTab(b: Button, active: Boolean) {
+        val idx = tabBtns.indexOf(b)
+        val col = tabColor(idx)
         if (active) {
-            ui.styleButton(b, true, Theme.ACCENT, 18)
+            ui.styleButton(b, true, col, 18)
         } else {
             b.background = ui.touchBg(ui.bg(Theme.BG, 18), 18)
-            b.setTextColor(Theme.DIM)
+            // an instrument tab shows its color even when it is not open
+            b.setTextColor(if (col != Theme.ACCENT) Theme.alpha(col, 210) else Theme.DIM)
         }
     }
 

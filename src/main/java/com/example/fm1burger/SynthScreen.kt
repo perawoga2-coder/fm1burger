@@ -282,7 +282,7 @@ class SynthScreen(private val a: MainActivity, private val fixed: Int = -1) : Sc
         bassBox.addView(bassRoll.view, ui.fullWidth(10))
 
         val panel = ui.panel()
-        panel.addView(ui.text("Bass sound", 14f, Theme.ACCENT, true))
+        panel.addView(ui.text("Bass sound", 14f, Inst.color(Inst.BASS), true))
         // 3.50: the Bass Bank: pick a sound (you hear it), then shape it with the sliders below
         panel.addView(ui.text("Bass Bank · Synth", 12f, Theme.DIM), ui.fullWidth(4))
         val bb1 = ui.row()
@@ -425,7 +425,7 @@ class SynthScreen(private val a: MainActivity, private val fixed: Int = -1) : Sc
         val b = cells[c]
         val i = Pat.base() + c
         val base = if (bs.on[i]) {
-            Theme.ACCENT
+            Inst.color(Inst.BASS)
         } else if (Pat.beatOf(c) % 2 == 0) {
             Theme.PANEL2
         } else {
@@ -569,7 +569,7 @@ class SynthScreen(private val a: MainActivity, private val fixed: Int = -1) : Sc
         anaBox.addView(synthRoll.view, ui.fullWidth(8))
 
         val panel = ui.panel()
-        panel.addView(ui.text("Synth sound", 14f, Theme.ACCENT, true))
+        panel.addView(ui.text("Synth sound", 14f, Inst.color(Inst.SYNTH), true))
         val wr = ui.row()
         val wn = listOf("Sine", "Saw", "Square", "Triangle")
         for (i in wn.indices) {
@@ -619,7 +619,7 @@ class SynthScreen(private val a: MainActivity, private val fixed: Int = -1) : Sc
 
         // ---- the analog keyboard synth section: VCO, voicing, VCF, LFO, delay ----
         val vp = ui.panel()
-        vp.addView(ui.text("VCO · voicing", 14f, Theme.ACCENT, true))
+        vp.addView(ui.text("VCO · voicing", 14f, Inst.color(Inst.SYNTH), true))
         val vr = ui.row()
         for (i in AnalogSynth.VOICINGS.indices) {
             val b = ui.button(AnalogSynth.VOICINGS[i]) {
@@ -654,7 +654,7 @@ class SynthScreen(private val a: MainActivity, private val fixed: Int = -1) : Sc
         anaBox.addView(vp, ui.fullWidth(8))
 
         val lp = ui.panel()
-        lp.addView(ui.text("LFO", 14f, Theme.ACCENT, true))
+        lp.addView(ui.text("LFO", 14f, Inst.color(Inst.SYNTH), true))
         val lr = ui.row()
         for (i in AnalogSynth.LFO_WAVES.indices) {
             val b = ui.button(AnalogSynth.LFO_WAVES[i]) {
@@ -680,7 +680,7 @@ class SynthScreen(private val a: MainActivity, private val fixed: Int = -1) : Sc
         anaBox.addView(lp, ui.fullWidth(8))
 
         val dp = ui.panel()
-        dp.addView(ui.text("Delay (its own)", 14f, Theme.ACCENT, true))
+        dp.addView(ui.text("Delay (its own)", 14f, Inst.color(Inst.SYNTH), true))
         dp.addView(
             sliderLine(
                 slider("Time", { an.delayTime }, { an.delayTime = it }),
