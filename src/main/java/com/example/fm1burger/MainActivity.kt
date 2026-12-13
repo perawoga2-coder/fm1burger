@@ -439,9 +439,12 @@ class MainActivity : Activity() {
         val btns = ArrayList<Button>()
         names.forEachIndexed { i, n ->
             val b = ui.button(n) { showTab(i) }
-            b.minHeight = ui.dp(36)
-            b.minimumHeight = ui.dp(36)
-            b.setPadding(ui.dp(16), ui.dp(6), ui.dp(16), ui.dp(6))
+            // 4.13: the page names (MPC, Drum steps, Bassline ...) bigger and bolder, easy to read
+            b.textSize = 17f
+            b.typeface = Ui.BOLD
+            b.minHeight = ui.dp(46)
+            b.minimumHeight = ui.dp(46)
+            b.setPadding(ui.dp(18), ui.dp(6), ui.dp(18), ui.dp(6))
             btns.add(b)
             // 3.0: the buttons are put into the bar per section (see showTab)
         }
@@ -684,7 +687,7 @@ class MainActivity : Activity() {
         } else {
             b.background = ui.touchBg(ui.bg(Theme.BG, 18), 18)
             // an instrument tab shows its color even when it is not open
-            b.setTextColor(if (col != Theme.ACCENT) Theme.alpha(col, 210) else Theme.DIM)
+            b.setTextColor(if (col != Theme.ACCENT) col else Theme.TEXT)      // 4.13: full color, not dimmed
         }
     }
 
