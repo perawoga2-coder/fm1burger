@@ -818,6 +818,8 @@ class MainActivity : Activity() {
                     saveAll()
                     ResumeSnap.take(filesDir)          // (a page that is blank already must not replace what RESUME keeps)
                 }
+                engine.stop()
+                engine.previewStop()
                 LaneClear.everything(engine, lanes)
                 saveAll()
                 homeScreen.refresh()

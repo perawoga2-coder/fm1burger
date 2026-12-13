@@ -198,8 +198,7 @@ object LaneClear {
      * song parts Q1-Q6 are not touched.
      */
     fun everything(e: Engine, lanes: LaneSetup) {
-        e.stop()
-        e.previewStop()
+        // (no stop / previewStop here: the app's start calls this too, and the title jingle plays then. NEW and RESUME stop first.)
         for (i in 0 until Cfg.TRACKS) {
             e.tracks[i].clearSteps()
             e.setSample(i, "", null)
