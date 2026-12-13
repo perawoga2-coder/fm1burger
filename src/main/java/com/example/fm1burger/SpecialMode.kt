@@ -219,7 +219,7 @@ class SpecialMode(private val a: MainActivity) {
         row2.addView(small("+") { resize(1) }, ui.w(1f, 2))
         bgBtn = small("BG") { toggleBg() }
         row2.addView(bgBtn, ui.w(1f, 2))
-        keyBtn = small("KEY 3") { keyLevel = (keyLevel + 1) % 6; refresh() }
+        keyBtn = small("KEY 3") { keyLevel = (keyLevel + 1) % 7; refresh() }
         row2.addView(keyBtn, ui.w(1f, 2))
         p.addView(row2, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
 
@@ -279,7 +279,7 @@ class SpecialMode(private val a: MainActivity) {
         micBtn?.let { ui.styleButton(it, micOn, Theme.GREEN) }
         bgBtn?.let { ui.styleButton(it, bgOn, Theme.GREEN) }
         keyBtn?.let {
-            it.text = if (keyLevel == 0) "KEY OFF" else "KEY $keyLevel"
+            it.text = if (keyLevel == 0) "KEY OFF" else if (keyLevel == 6) "KEY MIX" else "KEY $keyLevel"
             ui.styleButton(it, bgOn && keyLevel > 0, Theme.GREEN)
         }
         fxBtn?.let {
@@ -513,11 +513,13 @@ class SpecialMode(private val a: MainActivity) {
         buf.rewind()
         val n = minOf(pix.size, mask.width * mask.height)
         val kl = keyLevel
-        val lo = keyLo[maxOf(kl, 1) - 1]
-        val span = keyHi[maxOf(kl, 1) - 1] - lo
+        val li = if (kl == 6) 2 else maxOf(kl, 1) - 1      // 4.28: MIX cuts like level 3 (the chair stays out) ...
+        val lo = keyLo[li]
+        val span = keyHi[li] - lo
+        val cap = if (kl == 6) 0.62f else 1f               // ... but the whole person is a little see-through, the room glows through evenly
         for (i in 0 until n) {
             val c = buf.float
-            val al = if (kl == 0) 1f else ((c - lo) / span).coerceIn(0f, 1f)     // 1 = the person (KEY OFF: the whole picture)
+            val al = if (kl == 0) 1f else ((c - lo) / span).coerceIn(0f, 1f) * cap     // 1 = the person (KEY OFF: the whole picture)
             val p0 = pix[i]
             val b0 = bg[i]
             val r = (((p0 shr 16) and 255) * al + ((b0 shr 16) and 255) * (1f - al)).toInt()
