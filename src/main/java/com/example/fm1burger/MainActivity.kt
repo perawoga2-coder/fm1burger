@@ -107,7 +107,7 @@ class MainActivity : Activity() {
     private var homeBar: View? = null
     private lateinit var syncBtn: Button
     private lateinit var camBtn: Button
-    private lateinit var backBtn: Button
+    private lateinit var rearBtn: Button
     val rear = RearCam(this)             // 4.37: the back camera window
     val special = SpecialMode(this)      // 4.20: the special mode (front camera, screen recording, screen effect)
     private lateinit var muteAllBtn: Button
@@ -375,9 +375,9 @@ class MainActivity : Activity() {
         camBtn = ui.button("CAM") { hint("CAM"); special.toggle() }
         special.onChange = { ui.styleButton(camBtn, special.open, Theme.PURPLE) }
         r1.addView(camBtn, ui.w(0f, 3))
-        backBtn = ui.button("BACK") { hint("BACK"); rear.toggle() }
-        rear.onChange = { ui.styleButton(backBtn, rear.open, Theme.PURPLE) }
-        r1.addView(backBtn, ui.w(0f, 3))
+        rearBtn = ui.button("BACK") { hint("BACK"); rear.toggle() }
+        rear.onChange = { ui.styleButton(rearBtn, rear.open, Theme.PURPLE) }
+        r1.addView(rearBtn, ui.w(0f, 3))
         syncBtn = ui.button("SYNC") { toggleSync() }
         r1.addView(syncBtn, ui.w(0f, 3))
         muteAllBtn = ui.button("MUTE ALL") { muteAll() }
