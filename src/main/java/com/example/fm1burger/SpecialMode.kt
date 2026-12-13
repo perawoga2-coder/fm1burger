@@ -89,6 +89,11 @@ class SpecialMode(private val a: MainActivity) {
     private var bgW = 0
     private var bgH = 0
     @Volatile private var framePending = false
+    private var keyLevel = 3                     // 4.26: KEY 1-5: how hard the cut is (1 soft, the room shows through; 5 hard edge)
+    private var keyBtn: Button? = null
+    private var prevMask: FloatArray? = null     // 4.26: the last picture's cut, mixed in so the edge does not shake
+    private val keyLo = floatArrayOf(0.10f, 0.20f, 0.35f, 0.45f, 0.50f)
+    private val keyHi = floatArrayOf(0.90f, 0.75f, 0.70f, 0.58f, 0.53f)
 
     private var camDev: CameraDevice? = null
     private var camSession: CameraCaptureSession? = null
@@ -214,6 +219,8 @@ class SpecialMode(private val a: MainActivity) {
         row2.addView(small("+") { resize(1) }, ui.w(1f, 2))
         bgBtn = small("BG") { toggleBg() }
         row2.addView(bgBtn, ui.w(1f, 2))
+        keyBtn = small("KEY 3") { keyLevel = keyLevel % 5 + 1; refresh() }
+        row2.addView(keyBtn, ui.w(1f, 2))
         p.addView(row2, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
 
         // drag the window by the picture
@@ -271,6 +278,10 @@ class SpecialMode(private val a: MainActivity) {
         val rec = ScreenRecService.rec
         micBtn?.let { ui.styleButton(it, micOn, Theme.GREEN) }
         bgBtn?.let { ui.styleButton(it, bgOn, Theme.GREEN) }
+        keyBtn?.let {
+            it.text = "KEY $keyLevel"
+            ui.styleButton(it, bgOn, Theme.GREEN)
+        }
         fxBtn?.let {
             it.text = when (fxStyle) { 1 -> "FX CLR"; 2 -> "FX WRP"; 3 -> "FX CYB"; else -> "FX OFF" }
             ui.styleButton(it, fxStyle > 0, Theme.PURPLE)
@@ -501,9 +512,16 @@ class SpecialMode(private val a: MainActivity) {
         val buf = mask.buffer
         buf.rewind()
         val n = minOf(pix.size, mask.width * mask.height)
+        var pm = prevMask
+        if (pm == null || pm.size != n) { pm = FloatArray(n); prevMask = pm; java.util.Arrays.fill(pm, -1f) }
+        val lo = keyLo[keyLevel - 1]
+        val span = keyHi[keyLevel - 1] - lo
         for (i in 0 until n) {
-            val c = buf.float
-            val al = ((c - 0.35f) / 0.4f).coerceIn(0f, 1f)        // 1 = the person
+            val cur = buf.float
+            val old = pm[i]
+            val c = if (old < 0f) cur else old * 0.45f + cur * 0.55f     // mixed with the last picture: a calmer edge
+            pm[i] = c
+            val al = ((c - lo) / span).coerceIn(0f, 1f)           // 1 = the person
             val p0 = pix[i]
             val b0 = bg[i]
             val r = (((p0 shr 16) and 255) * al + ((b0 shr 16) and 255) * (1f - al)).toInt()
