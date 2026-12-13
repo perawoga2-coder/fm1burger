@@ -30,6 +30,7 @@ import kotlin.math.pow
  */
 class SamplingScreen(private val a: MainActivity) : Screen {
 
+    private val prep = PrepareBar(a, false) { a.sel }      // 4.14: the P button of this page
     private val ui = a.ui
     private val e = a.engine
     override val root = ScrollView(a)
@@ -117,6 +118,8 @@ class SamplingScreen(private val a: MainActivity) : Screen {
         nameText.maxLines = 1
         nameText.ellipsize = android.text.TextUtils.TruncateAt.END
         nr.addView(nameText, ui.w(1f, 0))
+        // 4.14: P (PREPARE) as on the step pages: on, ▶ plays only this track's steps (nothing else, no MIDI start, no recording)
+        nr.addView(prep.pButton, LinearLayout.LayoutParams(ui.dp(60), ui.dp(52)).also { it.setMargins(ui.dp(6), 0, 0, 0) })
         // 3.51: Load / Clear / Send to… here, in the waveform's top row (they were in "The sound" under it)
         for ((label, c, act) in listOf<Triple<String, Int, () -> Unit>>(
             Triple("Load…", Theme.ACCENT, { load() }),
@@ -127,7 +130,7 @@ class SamplingScreen(private val a: MainActivity) : Screen {
             b.textSize = 15f
             nr.addView(b, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, ui.dp(52)).also { it.setMargins(ui.dp(6), 0, 0, 0) })
         }
-        val playB = ui.button("▶") { play() }
+        val playB = ui.button("▶") { if (prep.on) prep.play() else play() }   // 4.14: P on: the track's steps alone
         val stopB = ui.button("■") { stopAll() }
         for (b in listOf(playB, stopB)) {
             b.textSize = 26f
@@ -674,6 +677,7 @@ class SamplingScreen(private val a: MainActivity) : Screen {
     private fun stopAll() {
         e.previewStop()
         t().playing = false
+        if (e.playing && e.prepare >= 0) e.stop()      // 4.14: P's play alone
     }
 
     private fun toFm1() {
@@ -684,6 +688,7 @@ class SamplingScreen(private val a: MainActivity) : Screen {
     // ---------------- the page ----------------
 
     fun refresh() {
+        prep.refresh()
         val sel = a.sel.coerceIn(0, Cfg.TRACKS - 1)
         for ((i, b) in trackBtns.withIndex()) {
             val tt = e.tracks[i]
