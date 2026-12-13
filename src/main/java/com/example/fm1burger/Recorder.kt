@@ -29,6 +29,9 @@ class Recorder(ctx: Context) {
     /** Software boost applied while recording (1.0 = none). Can be changed live. */
     @Volatile var gain = 1f
 
+    /** 4.12 WIND: a high-pass at about 100 Hz on the take (the rumble of wind on a mic), only while recording. Live. */
+    @Volatile var windCut = false
+
     fun inputs(): List<AudioDeviceInfo> {
         val allowed = setOf(
             AudioDeviceInfo.TYPE_BUILTIN_MIC,
@@ -139,6 +142,9 @@ class Recorder(ctx: Context) {
             var rawPeak = 0f
             val buf = ShortArray(minBuf / 2 + nch)
             var open = gate == null
+            // 4.12 WIND: two one-pole high-passes (12 dB per octave) at about 100 Hz
+            val hpA = (1.0 / (1.0 + 2.0 * Math.PI * 100.0 / rate)).toFloat()
+            var x1a = 0f; var y1a = 0f; var x1b = 0f; var y1b = 0f
             try {
                 rec.startRecording()
                 while (running && n < maxFrames) {
@@ -158,7 +164,13 @@ class Recorder(ctx: Context) {
                     while (i + nch <= got && n < maxFrames) {
                         var s = 0f
                         for (c in 0 until nch) s += buf[i + c] / 32768f
-                        s = (s / nch * gain).coerceIn(-1f, 1f)
+                        s /= nch
+                        if (windCut) {
+                            val ya = hpA * (y1a + s - x1a); x1a = s; y1a = ya
+                            val yb = hpA * (y1b + ya - x1b); x1b = ya; y1b = yb
+                            s = yb
+                        } else { x1a = s; y1a = 0f; x1b = s; y1b = 0f }
+                        s = (s * gain).coerceIn(-1f, 1f)
                         out[n++] = s
                         val a = abs(s)
                         if (a > pk) pk = a

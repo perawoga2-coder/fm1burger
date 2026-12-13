@@ -38,6 +38,7 @@ class RecordFlow(private val a: MainActivity) {
     private var discard = false
     private var devName = ""
     private var lastGain = 1f
+    private var lastWind = false      // 4.12 WIND (high-pass on the take), kept between recordings
     private var recDialog: AlertDialog? = null
     private val handler = Handler(Looper.getMainLooper())
 
@@ -288,6 +289,22 @@ class RecordFlow(private val a: MainActivity) {
         box.addView(gl)
         box.addView(gs)
 
+        // 4.12 WIND: a button, on or off, live while recording
+        val windBtn = ui.button("WIND") {}
+        windBtn.textSize = 15f
+        val paintWind = {
+            if (lastWind) ui.styleButton(windBtn, true, Theme.ACCENT, 8) else ui.styleOutline(windBtn, Theme.ACCENT, false, 8)
+        }
+        paintWind()
+        windBtn.setOnClickListener {
+            lastWind = !lastWind
+            a.recorder.windCut = lastWind
+            paintWind()
+        }
+        val wlp = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(48))
+        wlp.topMargin = ui.dp(10)
+        box.addView(windBtn, wlp)
+
         val title = when {
             sampling -> "Sampling into ${where()}"
             ti < 0 -> "Recording a new sample"
@@ -379,6 +396,7 @@ class RecordFlow(private val a: MainActivity) {
         recMax = maxSec
         discard = false
         a.recorder.gain = lastGain
+        a.recorder.windCut = lastWind
         val done: (RecResult?) -> Unit = { res ->
             a.runOnUiThread { finish(res, ti, auto, base, note, edit) }
         }
