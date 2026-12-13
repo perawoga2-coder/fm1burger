@@ -128,6 +128,10 @@ class SpecialMode(private val a: MainActivity) {
     }
 
     private fun openPanel() {
+        if (a.rear.open && !a.rear.concurrentOk()) {
+            a.ui.toast("2 cameras at once: not on this device")
+            return
+        }
         if (a.checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
             wantOpen = true
             a.requestPermissions(arrayOf(Manifest.permission.CAMERA), REQ_CAM)

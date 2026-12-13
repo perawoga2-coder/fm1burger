@@ -16,8 +16,8 @@ android {
         manifestPlaceholders["inboxAuthority"] = "com.makerhip.burgerstudio.pro.inbox"
         minSdk = 23
         targetSdk = 36                                // 3.67: Google Play asks new apps for Android 16
-        versionCode = 158
-        versionName = "4.36-pro"
+        versionCode = 159
+        versionName = "4.37-pro"
     }
 
     // 3.66: every build is signed with the Maker Hip release key (below), the debug build too. (The old fixed debug

@@ -107,6 +107,8 @@ class MainActivity : Activity() {
     private var homeBar: View? = null
     private lateinit var syncBtn: Button
     private lateinit var camBtn: Button
+    private lateinit var backBtn: Button
+    val rear = RearCam(this)             // 4.37: the back camera window
     val special = SpecialMode(this)      // 4.20: the special mode (front camera, screen recording, screen effect)
     private lateinit var muteAllBtn: Button
     private lateinit var bpmText: TextView
@@ -195,6 +197,7 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         special.onResume()
+        rear.onResume()
         audioBox.onForeground()
         handler.removeCallbacks(ticker)
         handler.post(ticker)
@@ -210,6 +213,7 @@ class MainActivity : Activity() {
         // the screen is hidden: no need to redraw 20 times a second (the audio keeps playing)
         handler.removeCallbacks(ticker)
         special.onPause()
+        rear.onPause()
         audioBox.onBackground()                         // 3.54: MERGED IN BURGER: the FM-1 plays by itself again
         saveAll()
     }
@@ -217,6 +221,7 @@ class MainActivity : Activity() {
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         special.onPermission(requestCode, grantResults)
+        rear.onPermission(requestCode, grantResults)
         if (requestCode == BleLink.PERM_REQ) {          // 3.55: the Bluetooth button's question
             ble.onPermission(grantResults.isNotEmpty() && grantResults.all { it == PackageManager.PERMISSION_GRANTED })
         }
@@ -224,6 +229,7 @@ class MainActivity : Activity() {
 
     override fun onDestroy() {
         special.shutdown()
+        rear.shutdown()
         ble.stop()
         audioBox.stop()
         hub.stop()
@@ -369,6 +375,9 @@ class MainActivity : Activity() {
         camBtn = ui.button("CAM") { hint("CAM"); special.toggle() }
         special.onChange = { ui.styleButton(camBtn, special.open, Theme.PURPLE) }
         r1.addView(camBtn, ui.w(0f, 3))
+        backBtn = ui.button("BACK") { hint("BACK"); rear.toggle() }
+        rear.onChange = { ui.styleButton(backBtn, rear.open, Theme.PURPLE) }
+        r1.addView(backBtn, ui.w(0f, 3))
         syncBtn = ui.button("SYNC") { toggleSync() }
         r1.addView(syncBtn, ui.w(0f, 3))
         muteAllBtn = ui.button("MUTE ALL") { muteAll() }
@@ -675,7 +684,8 @@ class MainActivity : Activity() {
         takeBtn.visibility = if (i == TAB_HOME) View.VISIBLE else View.GONE
         screens.forEachIndexed { idx, s -> s.root.visibility = if (idx == i) View.VISIBLE else View.GONE }
         paintTabs()
-        special.raise()                                  // 4.30: the camera window stays on top on every page
+        special.raise()
+        rear.raise()                                  // 4.30: the camera window stays on top on every page
         // keep the open tab visible in the scrolling tab bar
         val b = tabBtns[i]
         tabScroll.post {

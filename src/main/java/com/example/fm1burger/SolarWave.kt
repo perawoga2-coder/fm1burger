@@ -5,6 +5,7 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.LinearGradient
 import android.graphics.Paint
+import android.graphics.PorterDuff
 import android.graphics.Path
 import android.graphics.RadialGradient
 import android.graphics.Shader
@@ -57,7 +58,7 @@ class SolarWave {
     }
 
     /** one frame of w x h pixels; master and lanes are the engine's levels (0..1) */
-    fun render(w: Int, h: Int, master: Float, lanes: FloatArray, tMs: Long): IntArray {
+    fun render(w: Int, h: Int, master: Float, lanes: FloatArray, tMs: Long, overlay: Boolean = false): IntArray {
         var b = bmp
         if (b == null || b.width != w || b.height != h) {
             b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
@@ -76,23 +77,28 @@ class SolarWave {
         }
         val coreL = max(core, breath)
 
-        // space
-        if (bgShader == null || bgW != w || bgH != h) {
-            bgShader = LinearGradient(0f, 0f, 0f, h.toFloat(),
-                intArrayOf(0xFF03040C.toInt(), 0xFF0A0D26.toInt(), 0xFF05060F.toInt()), null, Shader.TileMode.CLAMP)
-            bgW = w
-            bgH = h
-        }
-        fill.shader = bgShader
-        c.drawRect(0f, 0f, w.toFloat(), h.toFloat(), fill)
-        fill.shader = null
-        nebula(c, w * 0.22f, h * 0.30f, w * 0.55f, 0x335B3BFF)
-        nebula(c, w * 0.80f, h * 0.72f, w * 0.60f, 0x2A1E8CFF)
-        // stars
-        for (i in sx.indices) {
-            val a = (0.25f + 0.75f * (0.5f + 0.5f * sin(t * 2f + sp[i]))) * 255f
-            fill.color = Color.argb(a.toInt().coerceIn(0, 255), 255, 255, 255)
-            c.drawCircle(sx[i] * w, sy[i] * h, 0.9f + (i % 3) * 0.5f, fill)
+        if (overlay) {
+            c.drawColor(0, PorterDuff.Mode.CLEAR)          // 4.37: over a camera picture: only the waves, no space behind them
+        } else {
+            // space
+            if (bgShader == null || bgW != w || bgH != h) {
+                bgShader = LinearGradient(0f, 0f, 0f, h.toFloat(),
+                    intArrayOf(0xFF03040C.toInt(), 0xFF0A0D26.toInt(), 0xFF05060F.toInt()), null, Shader.TileMode.CLAMP)
+                bgW = w
+                bgH = h
+            }
+            fill.shader = bgShader
+            c.drawRect(0f, 0f, w.toFloat(), h.toFloat(), fill)
+            fill.shader = null
+            nebula(c, w * 0.22f, h * 0.30f, w * 0.55f, 0x335B3BFF)
+            nebula(c, w * 0.80f, h * 0.72f, w * 0.60f, 0x2A1E8CFF)
+            // stars
+            for (i in sx.indices) {
+                val a = (0.25f + 0.75f * (0.5f + 0.5f * sin(t * 2f + sp[i]))) * 255f
+                fill.color = Color.argb(a.toInt().coerceIn(0, 255), 255, 255, 255)
+                c.drawCircle(sx[i] * w, sy[i] * h, 0.9f + (i % 3) * 0.5f, fill)
+            }
+
         }
 
         val cx = w / 2f
