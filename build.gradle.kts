@@ -16,8 +16,8 @@ android {
         manifestPlaceholders["inboxAuthority"] = "com.makerhip.burgerstudio.pro.inbox"
         minSdk = 23
         targetSdk = 36                                // 3.67: Google Play asks new apps for Android 16
-        versionCode = 145
-        versionName = "4.23-pro"
+        versionCode = 146
+        versionName = "4.24-pro"
     }
 
     // 3.66: every build is signed with the Maker Hip release key (below), the debug build too. (The old fixed debug
@@ -71,6 +71,12 @@ android {
     kotlinOptions {
         jvmTarget = "17"
     }
+}
+
+dependencies {
+    // 4.24: the special mode's BG button: cuts the person out of the camera picture (on the tablet, no network)
+    implementation("com.google.mlkit:segmentation-selfie:16.0.0-beta6")
+    implementation("com.google.android.gms:play-services-tasks:18.2.0")
 }
 
 // the APK file carries the version: burgerstudio-lab-v3.43-debug.apk

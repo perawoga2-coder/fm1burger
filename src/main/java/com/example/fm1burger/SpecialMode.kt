@@ -7,6 +7,15 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.ImageFormat
+import android.media.Image
+import android.media.ImageReader
+import android.widget.ImageView
+import com.google.android.gms.tasks.Tasks
+import com.google.mlkit.vision.common.InputImage
+import com.google.mlkit.vision.segmentation.Segmentation
+import com.google.mlkit.vision.segmentation.selfie.SelfieSegmenterOptions
 import android.graphics.BitmapShader
 import android.graphics.Canvas
 import android.graphics.Color
@@ -63,6 +72,7 @@ class SpecialMode(private val a: MainActivity) {
     private var micBtn: Button? = null
     private var fxBtn: Button? = null
     private var scrBtn: Button? = null
+    private var bgBtn: Button? = null
     private var micOn = false
     private var fxStyle = 0
     private var wantOpen = false
@@ -70,6 +80,15 @@ class SpecialMode(private val a: MainActivity) {
     private var sizeStep = 2                     // 4.23: − / +: the width of the window (steps below)
     private val widths = intArrayOf(104, 156, 208, 280, 360, 460)
     private var boxView: View? = null
+    private var bgOn = false                     // 4.24: BG: the person cut out of the picture, the Solar Frequency image behind
+    private var bgView: ImageView? = null
+    private var reader: ImageReader? = null
+    private var segmenter: com.google.mlkit.vision.segmentation.Segmenter? = null
+    private var argb: IntArray? = null
+    private var bgPix: IntArray? = null
+    private var bgW = 0
+    private var bgH = 0
+    @Volatile private var framePending = false
 
     private var camDev: CameraDevice? = null
     private var camSession: CameraCaptureSession? = null
@@ -122,6 +141,7 @@ class SpecialMode(private val a: MainActivity) {
 
     fun shutdown() {
         close()
+        try { segmenter?.close() } catch (e: Exception) { }
     }
 
     fun onPause() {
@@ -174,6 +194,11 @@ class SpecialMode(private val a: MainActivity) {
         p.setPadding(ui.dp(6), ui.dp(6), ui.dp(6), ui.dp(6))
         p.addView(box, LinearLayout.LayoutParams(ui.dp(widths[sizeStep]), ui.dp(widths[sizeStep] * 3 / 4)))
         boxView = box
+        val iv = ImageView(a)
+        iv.scaleType = ImageView.ScaleType.CENTER_CROP
+        iv.visibility = if (bgOn) View.VISIBLE else View.GONE
+        box.addView(iv, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+        bgView = iv
 
         val row = ui.row()
         micBtn = small("MIC") { toggleMic() }
@@ -187,6 +212,8 @@ class SpecialMode(private val a: MainActivity) {
         row2.addView(small("ROT") { extraRot = (extraRot + 90) % 360; transform() }, ui.w(1f, 2))
         row2.addView(small("\u2212") { resize(-1) }, ui.w(1f, 2))
         row2.addView(small("+") { resize(1) }, ui.w(1f, 2))
+        bgBtn = small("BG") { toggleBg() }
+        row2.addView(bgBtn, ui.w(1f, 2))
         p.addView(row2, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
 
         // drag the window by the picture
@@ -243,6 +270,7 @@ class SpecialMode(private val a: MainActivity) {
         val ui = a.ui
         val rec = ScreenRecService.rec
         micBtn?.let { ui.styleButton(it, micOn, Theme.GREEN) }
+        bgBtn?.let { ui.styleButton(it, bgOn, Theme.GREEN) }
         fxBtn?.let {
             it.text = when (fxStyle) { 1 -> "FX CLR"; 2 -> "FX WRP"; 3 -> "FX CYB"; else -> "FX OFF" }
             ui.styleButton(it, fxStyle > 0, Theme.PURPLE)
@@ -277,6 +305,14 @@ class SpecialMode(private val a: MainActivity) {
         micOn = on
         ScreenRecService.rec?.micOn = on
         refresh()
+    }
+
+    private fun toggleBg() {
+        bgOn = !bgOn
+        bgView?.visibility = if (bgOn) View.VISIBLE else View.GONE
+        refresh()
+        closeCamera()                      // the camera starts again with the other picture path
+        startCamera()
     }
 
     private fun cycleFx() {
@@ -316,7 +352,7 @@ class SpecialMode(private val a: MainActivity) {
     @SuppressLint("MissingPermission")
     private fun startCamera() {
         val t = tv ?: return
-        if (camDev != null || opening || !t.isAvailable) return
+        if (camDev != null || opening || (!bgOn && !t.isAvailable)) return
         if (a.checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) return
         try {
             val mgr = a.getSystemService(Context.CAMERA_SERVICE) as CameraManager
@@ -329,7 +365,14 @@ class SpecialMode(private val a: MainActivity) {
             }
             val ch = mgr.getCameraCharacteristics(id)
             val sizes = ch.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP)!!.getOutputSizes(SurfaceTexture::class.java)
-            camSize = sizes.filter { it.width <= 1280 }.maxByOrNull { it.width * it.height } ?: sizes[0]
+            val map = ch.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP)!!
+            camSize = if (bgOn) {
+                val ys = map.getOutputSizes(ImageFormat.YUV_420_888)
+                ys.filter { it.width <= 640 && it.width * 3 == it.height * 4 }.maxByOrNull { it.width * it.height }
+                    ?: ys.filter { it.width <= 800 }.maxByOrNull { it.width * it.height } ?: ys[0]
+            } else {
+                sizes.filter { it.width <= 1280 }.maxByOrNull { it.width * it.height } ?: sizes[0]
+            }
             sensor = ch.get(CameraCharacteristics.SENSOR_ORIENTATION) ?: 0
             val th = HandlerThread("cam")
             th.start()
@@ -367,9 +410,17 @@ class SpecialMode(private val a: MainActivity) {
         val t = tv ?: return
         val sz = camSize ?: return
         try {
-            val st = t.surfaceTexture ?: return
-            st.setDefaultBufferSize(sz.width, sz.height)
-            val surface = Surface(st)
+            val surface: Surface
+            if (bgOn) {
+                val r = ImageReader.newInstance(sz.width, sz.height, ImageFormat.YUV_420_888, 2)
+                r.setOnImageAvailableListener({ rd -> onFrame(rd) }, camHandler)
+                reader = r
+                surface = r.surface
+            } else {
+                val st = t.surfaceTexture ?: return
+                st.setDefaultBufferSize(sz.width, sz.height)
+                surface = Surface(st)
+            }
             d.createCaptureSession(listOf(surface), object : CameraCaptureSession.StateCallback() {
                 override fun onConfigured(s: CameraCaptureSession) {
                     if (camDev == null) return
@@ -394,6 +445,8 @@ class SpecialMode(private val a: MainActivity) {
         camSession = null
         camDev = null
         opening = false
+        try { reader?.close() } catch (e: Exception) { }
+        reader = null
         camThread?.quitSafely()
         camThread = null
         camHandler = null
@@ -407,8 +460,105 @@ class SpecialMode(private val a: MainActivity) {
         else -> 0
     }
 
+    // ---------------- BG: the person stays, the room is replaced ----------------
+    private fun onFrame(rd: ImageReader) {
+        val img = rd.acquireLatestImage() ?: return
+        if (framePending) { img.close(); return }
+        try {
+            framePending = true
+            val out = compose(img)
+            if (out != null) h.post { bgView?.setImageBitmap(out) }
+        } catch (e: Exception) {
+        } finally {
+            try { img.close() } catch (e: Exception) { }
+            framePending = false
+        }
+    }
+
+    private fun compose(img: Image): Bitmap? {
+        val w = img.width
+        val hh = img.height
+        var px = argb
+        if (px == null || px.size != w * hh) { px = IntArray(w * hh); argb = px }
+        yuvToArgb(img, px, w, hh)
+        val src = Bitmap.createBitmap(px, w, hh, Bitmap.Config.ARGB_8888)
+        val m = Matrix()
+        m.postRotate(((sensor - displayDeg() + extraRot + 360) % 360).toFloat())
+        m.postScale(-1f, 1f)
+        val up = Bitmap.createBitmap(src, 0, 0, w, hh, m, true)
+        val uw = up.width
+        val uh = up.height
+        var seg = segmenter
+        if (seg == null) {
+            seg = Segmentation.getClient(SelfieSegmenterOptions.Builder()
+                .setDetectorMode(SelfieSegmenterOptions.STREAM_MODE).build())
+            segmenter = seg
+        }
+        val mask = Tasks.await(seg!!.process(InputImage.fromBitmap(up, 0)))
+        val pix = IntArray(uw * uh)
+        up.getPixels(pix, 0, uw, 0, 0, uw, uh)
+        val bg = background(uw, uh) ?: return up
+        val buf = mask.buffer
+        buf.rewind()
+        val n = minOf(pix.size, mask.width * mask.height)
+        for (i in 0 until n) {
+            val c = buf.float
+            val al = ((c - 0.35f) / 0.4f).coerceIn(0f, 1f)        // 1 = the person
+            val p0 = pix[i]
+            val b0 = bg[i]
+            val r = (((p0 shr 16) and 255) * al + ((b0 shr 16) and 255) * (1f - al)).toInt()
+            val g = (((p0 shr 8) and 255) * al + ((b0 shr 8) and 255) * (1f - al)).toInt()
+            val b = ((p0 and 255) * al + (b0 and 255) * (1f - al)).toInt()
+            pix[i] = (0xFF shl 24) or (r shl 16) or (g shl 8) or b
+        }
+        val out = Bitmap.createBitmap(uw, uh, Bitmap.Config.ARGB_8888)
+        out.setPixels(pix, 0, uw, 0, 0, uw, uh)
+        return out
+    }
+
+    /** the Solar Frequency picture, filled to the size of the camera picture (cached) */
+    private fun background(w: Int, hh: Int): IntArray? {
+        val c = bgPix
+        if (c != null && bgW == w && bgH == hh) return c
+        val src = BitmapFactory.decodeResource(a.resources, R.drawable.solar_frequency) ?: return null
+        val s = maxOf(w.toFloat() / src.width, hh.toFloat() / src.height)
+        val bmp = Bitmap.createBitmap(w, hh, Bitmap.Config.ARGB_8888)
+        val cv = Canvas(bmp)
+        val m = Matrix()
+        m.postScale(s, s)
+        m.postTranslate((w - src.width * s) / 2f, (hh - src.height * s) / 2f)
+        cv.drawBitmap(src, m, Paint(Paint.FILTER_BITMAP_FLAG))
+        val arr = IntArray(w * hh)
+        bmp.getPixels(arr, 0, w, 0, 0, w, hh)
+        bgPix = arr
+        bgW = w
+        bgH = hh
+        return arr
+    }
+
+    private fun yuvToArgb(img: Image, out: IntArray, w: Int, hh: Int) {
+        val yp = img.planes[0]
+        val up = img.planes[1]
+        val vp = img.planes[2]
+        val yb = yp.buffer
+        val ub = up.buffer
+        val vb = vp.buffer
+        for (y in 0 until hh) {
+            for (x in 0 until w) {
+                val yy = yb.get(y * yp.rowStride + x).toInt() and 255
+                val u = (ub.get((y shr 1) * up.rowStride + (x shr 1) * up.pixelStride).toInt() and 255) - 128
+                val v = (vb.get((y shr 1) * vp.rowStride + (x shr 1) * vp.pixelStride).toInt() and 255) - 128
+                val r = (yy + 1.402f * v).toInt().coerceIn(0, 255)
+                val g = (yy - 0.344f * u - 0.714f * v).toInt().coerceIn(0, 255)
+                val b = (yy + 1.772f * u).toInt().coerceIn(0, 255)
+                out[y * w + x] = (0xFF shl 24) or (r shl 16) or (g shl 8) or b
+            }
+        }
+    }
+
     /** Turns the picture upright and mirrors it (a selfie view), filling the window. */
     private fun transform() {
+        if (bgOn) return
         val v = tv ?: return
         val sz = camSize ?: return
         val vw = v.width.toFloat()
