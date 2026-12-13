@@ -106,6 +106,8 @@ class MainActivity : Activity() {
     private lateinit var takeBtn: Button             // 3.34: TAKE ALL, next to PLAY on the Home page
     private var homeBar: View? = null
     private lateinit var syncBtn: Button
+    private lateinit var camBtn: Button
+    private val special = SpecialMode(this)      // 4.20: the special mode (front camera, screen recording, screen effect)
     private lateinit var muteAllBtn: Button
     private lateinit var bpmText: TextView
     private lateinit var bpmBar: SeekBar
@@ -192,6 +194,7 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        special.onResume()
         audioBox.onForeground()
         handler.removeCallbacks(ticker)
         handler.post(ticker)
@@ -206,18 +209,21 @@ class MainActivity : Activity() {
         super.onPause()
         // the screen is hidden: no need to redraw 20 times a second (the audio keeps playing)
         handler.removeCallbacks(ticker)
+        special.onPause()
         audioBox.onBackground()                         // 3.54: MERGED IN BURGER: the FM-1 plays by itself again
         saveAll()
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        special.onPermission(requestCode, grantResults)
         if (requestCode == BleLink.PERM_REQ) {          // 3.55: the Bluetooth button's question
             ble.onPermission(grantResults.isNotEmpty() && grantResults.all { it == PackageManager.PERMISSION_GRANTED })
         }
     }
 
     override fun onDestroy() {
+        special.shutdown()
         ble.stop()
         audioBox.stop()
         hub.stop()
@@ -360,6 +366,9 @@ class MainActivity : Activity() {
         r1.addView(statusSlot, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).also {
             it.setMargins(ui.dp(8), 0, ui.dp(8), 0)
         })
+        camBtn = ui.button("CAM") { hint("CAM"); special.toggle() }
+        special.onChange = { ui.styleButton(camBtn, special.open, Theme.PURPLE) }
+        r1.addView(camBtn, ui.w(0f, 3))
         syncBtn = ui.button("SYNC") { toggleSync() }
         r1.addView(syncBtn, ui.w(0f, 3))
         muteAllBtn = ui.button("MUTE ALL") { muteAll() }
@@ -2339,6 +2348,10 @@ class MainActivity : Activity() {
     @Suppress("DEPRECATION")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == SpecialMode.REQ_SCREEN) {     // 4.20: the screen recording question
+            special.onScreenResult(resultCode, data)
+            return
+        }
         if (requestCode == REQ_IMPORT && (resultCode != RESULT_OK || data == null)) {
             importTarget = -1
             importCb = null

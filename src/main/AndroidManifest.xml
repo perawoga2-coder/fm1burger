@@ -2,6 +2,12 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- 4.20: the special mode: the front camera window, and the screen recording (a foreground service of type media projection) -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <uses-feature android:name="android.hardware.camera.front" android:required="false" />
     <!-- 3.32: the full-screen keyboard reads the motion sensor at its fastest rate (Android 12+ asks for this; no prompt) -->
     <uses-permission android:name="android.permission.HIGH_SAMPLING_RATE_SENSORS" />
     <!-- 3.55: the FM-1 over Bluetooth MIDI. Android 12+: "Nearby devices" (the scan is not used for location);
@@ -28,6 +34,7 @@
     <application
         android:icon="@mipmap/ic_launcher"
         android:label="Burger Studio Pro"
+        android:allowAudioPlaybackCapture="true"
         android:theme="@style/BurgerTheme">
         <activity
             android:name=".MainActivity"
@@ -39,6 +46,11 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <service
+            android:name=".ScreenRecService"
+            android:exported="false"
+            android:foregroundServiceType="mediaProjection" />
 
         <!-- 3.36 → MIX: the boxes of stems that 16 Track reads (InboxProvider.kt) -->
         <provider
