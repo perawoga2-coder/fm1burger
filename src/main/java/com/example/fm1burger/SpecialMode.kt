@@ -89,6 +89,8 @@ class SpecialMode(private val a: MainActivity) {
     private var segmenter: com.google.mlkit.vision.segmentation.Segmenter? = null
     private var argb: IntArray? = null
     private var composed: IntArray? = null
+    private var alphaA: FloatArray? = null
+    private var alphaB: FloatArray? = null
     private val wave = SolarWave()
     private var bgMode = 0                       // 4.33: the BG picture: 0 WAVE (live waves), 1 NEON (colour picture, neon flashes), 2 MONO (black and white picture)
     private var imgBtn: Button? = null
@@ -626,32 +628,61 @@ class SpecialMode(private val a: MainActivity) {
         val oy = uh * (1f - sc)                            // (the bottom of the picture stays at the bottom of the room)
         var res = composed
         if (res == null || res.size != uw * uh) { res = IntArray(uw * uh); composed = res }
+        var ar = alphaA
+        var tm = alphaB
+        if (ar == null || tm == null || ar.size != uw * uh) {
+            ar = FloatArray(uw * uh); tm = FloatArray(uw * uh); alphaA = ar; alphaB = tm
+        }
+        // pass 1: how much of each pixel is the person (smoothstep, so the edge is not a hard ramp)
+        for (y in 0 until uh) {
+            val sy = ((y - oy) / sc).toInt()
+            for (x in 0 until uw) {
+                val sx = ((x - ox) / sc).toInt()
+                ar[y * uw + x] = if (sx < 0 || sx >= uw || sy < 0 || sy >= uh || sx >= mw || sy >= mh) 0f
+                else if (kl == 0) 1f
+                else {
+                    val t = ((buf.getFloat((sy * mw + sx) * 4) - lo) / span).coerceIn(0f, 1f)
+                    t * t * (3f - 2f * t) * cap
+                }
+            }
+        }
+        // pass 2 (4.34): a light blur of the edge (1 pixel each way, in x then in y), so it is soft and not stair-stepped
+        if (kl != 0) {
+            for (y in 0 until uh) {
+                val o = y * uw
+                for (x in 0 until uw) {
+                    val l = ar[o + maxOf(x - 1, 0)]
+                    val r = ar[o + minOf(x + 1, uw - 1)]
+                    tm[o + x] = (l + 2f * ar[o + x] + r) * 0.25f
+                }
+            }
+            for (y in 0 until uh) {
+                val up0 = maxOf(y - 1, 0) * uw
+                val dn0 = minOf(y + 1, uh - 1) * uw
+                val o = y * uw
+                for (x in 0 until uw) {
+                    ar[o + x] = (tm[up0 + x] + 2f * tm[o + x] + tm[dn0 + x]) * 0.25f
+                }
+            }
+        }
+        // pass 3: the person over the picture; in the room, the desk over the person
         for (y in 0 until uh) {
             val sy = ((y - oy) / sc).toInt()
             val fa = if (room) ((y.toFloat() / uh - 0.70f) / 0.03f).coerceIn(0f, 1f) else 0f      // 1 = the desk is in front here
             for (x in 0 until uw) {
                 val i = y * uw + x
-                val sx = ((x - ox) / sc).toInt()
                 val b0 = bg[i]
-                var r: Int
-                var g: Int
-                var b: Int
-                if (sx < 0 || sx >= uw || sy < 0 || sy >= uh || sx >= mw || sy >= mh) {
-                    r = (b0 shr 16) and 255
-                    g = (b0 shr 8) and 255
-                    b = b0 and 255
-                } else {
-                    val c = buf.getFloat((sy * mw + sx) * 4)
-                    val al = if (kl == 0) 1f else ((c - lo) / span).coerceIn(0f, 1f) * cap     // 1 = the person (KEY OFF: the whole picture)
-                    val p0 = pix[sy * uw + sx]
-                    r = (((p0 shr 16) and 255) * al + ((b0 shr 16) and 255) * (1f - al)).toInt()
-                    g = (((p0 shr 8) and 255) * al + ((b0 shr 8) and 255) * (1f - al)).toInt()
-                    b = ((p0 and 255) * al + (b0 and 255) * (1f - al)).toInt()
-                    if (fa > 0f) {
-                        r = (r * (1f - fa) + ((b0 shr 16) and 255) * fa).toInt()
-                        g = (g * (1f - fa) + ((b0 shr 8) and 255) * fa).toInt()
-                        b = (b * (1f - fa) + (b0 and 255) * fa).toInt()
-                    }
+                val al = ar[i]
+                val sx = ((x - ox) / sc).toInt()
+                val inside = !(sx < 0 || sx >= uw || sy < 0 || sy >= uh)
+                val p0 = if (inside && al > 0f) pix[sy * uw + sx] else b0
+                var r = (((p0 shr 16) and 255) * al + ((b0 shr 16) and 255) * (1f - al)).toInt()
+                var g = (((p0 shr 8) and 255) * al + ((b0 shr 8) and 255) * (1f - al)).toInt()
+                var b = ((p0 and 255) * al + (b0 and 255) * (1f - al)).toInt()
+                if (fa > 0f) {
+                    r = (r * (1f - fa) + ((b0 shr 16) and 255) * fa).toInt()
+                    g = (g * (1f - fa) + ((b0 shr 8) and 255) * fa).toInt()
+                    b = (b * (1f - fa) + (b0 and 255) * fa).toInt()
                 }
                 res[i] = (0xFF shl 24) or (r shl 16) or (g shl 8) or b
             }
