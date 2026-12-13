@@ -184,6 +184,45 @@ object LaneClear {
         lanes.idx[i] = 0
         return true
     }
+
+    /** True when nothing is on the page: no sound on a track or a pad, no step anywhere. */
+    fun isBlank(e: Engine): Boolean =
+        e.tracks.all { it.data == null && it.steps.none { s -> s.on } } &&
+        e.pads.all { it.data == null && it.on.none { x -> x } } &&
+        e.bass.on.none { it } && e.analogSeq.grid.all { it == 0 } && e.ambient.steps.none { it } &&
+        e.rhythmGtr.art.all { it == MetalGuitar.OFF } && e.riffGtr.art.all { it == MetalGuitar.OFF }
+
+    /**
+     * 4.15 NEW: a blank page. Every track and pad loses its steps and its sound, the bassline, the analog synth,
+     * New Ambient and the guitars lose their steps, every lane but the Song rec becomes Empty. The library and the
+     * song parts Q1-Q6 are not touched.
+     */
+    fun everything(e: Engine, lanes: LaneSetup) {
+        e.stop()
+        e.previewStop()
+        for (i in 0 until Cfg.TRACKS) {
+            e.tracks[i].clearSteps()
+            e.setSample(i, "", null)
+            e.tracks[i].freshSound()
+            e.tracks[i].mute = false
+        }
+        for (i in 0 until Cfg.PADS) {
+            e.pads[i].on.fill(false)
+            e.pads[i].lvl.fill(1f)
+            e.setPad(i, "", null)
+            e.pads[i].mute = false
+        }
+        e.bass.clear()
+        e.analogSeq.clear()
+        e.ambient.steps.fill(false)
+        e.ambient.silence()
+        for (g in listOf(e.rhythmGtr, e.riffGtr)) {
+            g.art.fill(MetalGuitar.OFF)
+            g.fret.fill(0)
+            g.audition(MetalGuitar.OFF, 0)
+        }
+        for (i in 0 until LaneSetup.N) if (lanes.type[i] != Inst.SONG) { lanes.type[i] = Inst.EMPTY; lanes.idx[i] = 0 }
+    }
 }
 
 /**

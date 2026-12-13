@@ -520,6 +520,11 @@ class MainActivity : Activity() {
         // 3.83: C ALL: every lane's steps off (asks first)
         hx.addView(ui.button("C all") { homeScreen.confirmClearAll() },
             LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, ui.dp(40)).also { it.marginStart = ui.dp(8) })
+        // 4.15: NEW (a blank page, without leaving the app) and RESUME (the work from before NEW comes back)
+        hx.addView(ui.button("NEW") { newPage() },
+            LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, ui.dp(40)).also { it.marginStart = ui.dp(8) })
+        hx.addView(ui.button("RESUME") { resumePage() },
+            LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, ui.dp(40)).also { it.marginStart = ui.dp(8) })
         // 4.01: everything on Home into Q2 of the song (asks first)
         hx.addView(ui.button("COPY \u2192 Q2") { homeScreen.confirmCopyToQ2() },
             LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, ui.dp(40)).also { it.marginStart = ui.dp(8) })
@@ -785,6 +790,54 @@ class MainActivity : Activity() {
     /** Opens the Synth page on the bassline (0) or the analog synth (1). */
     fun openSynth(mode: Int) {
         showTab(if (mode == 0) TAB_BASS else TAB_SYNTH)
+    }
+
+    /** 4.15 NEW: the work is kept for RESUME, then the page is blank. Asks first. */
+    fun newPage() {
+        android.app.AlertDialog.Builder(this)
+            .setTitle("New page?")
+            .setMessage("Every lane empty: steps off, sounds out. RESUME brings this work back. The library and Q1–Q6 are not touched.")
+            .setPositiveButton("New") { _, _ ->
+                if (!LaneClear.isBlank(engine)) {
+                    saveAll()
+                    ResumeSnap.take(filesDir)          // (a page that is blank already must not replace what RESUME keeps)
+                }
+                LaneClear.everything(engine, lanes)
+                saveAll()
+                homeScreen.refresh()
+                refreshCurrent()
+                ui.toast("New page. RESUME brings the last work back.")
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    /** 4.15 RESUME: the work kept by NEW is on the page again (what is there now is kept in its place, so RESUME again swaps back). */
+    fun resumePage() {
+        if (!ResumeSnap.has(filesDir)) { ui.toast("Nothing to resume yet. NEW keeps the work first."); return }
+        val blank = LaneClear.isBlank(engine)
+        android.app.AlertDialog.Builder(this)
+            .setTitle("Resume?")
+            .setMessage(if (blank) "The work from before NEW comes back on the page."
+                else "The work from before NEW comes back. What is on the page now is kept: RESUME again brings it back.")
+            .setPositiveButton("Resume") { _, _ ->
+                val kept = ResumeSnap.read(filesDir)
+                if (!blank) { saveAll(); ResumeSnap.take(filesDir) }
+                engine.stop()
+                engine.previewStop()
+                ResumeSnap.write(filesDir, kept)
+                LaneClear.everything(engine, lanes)
+                project.load()
+                SynthSave.load(File(filesDir, "synth.json"), engine.bass, engine.analog)
+                AmbientSave.load(File(filesDir, "ambient.json"), engine.ambient)
+                GuitarSave.load(File(filesDir, "guitars.json"), engine.rhythmGtr, engine.riffGtr, engine.drumHeavy)
+                saveAll()
+                homeScreen.refresh()
+                refreshCurrent()
+                ui.toast("Resumed")
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
     }
 
     fun refreshCurrent() {
