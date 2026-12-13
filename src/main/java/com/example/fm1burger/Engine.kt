@@ -144,6 +144,10 @@ class Engine {
     @Volatile var padVol = 0.8f
     @Volatile var curStep = -1
     @Volatile var masterPeak = 0f
+    /** 4.32: the level of each part in the last block, for the camera BG: drums, bass, synth, guitars, ambient+voice */
+    val partPeak = FloatArray(5)
+    /** 4.32: where the beat is (0..1 inside the beat), for the camera BG; 1 while nothing plays */
+    @Volatile var beatPhase = 1f
     private var limEnv = 0f              // (audio thread) the master limiter's level follower and its gain
     private var limG = 1f
     /** 3.61: the limiter's state goes back to rest at the next block (RESTART AUDIO, an output opened again). */
@@ -1200,6 +1204,7 @@ class Engine {
             val mv = masterVol
             val pv = padVol
             var mpk = 0f
+            var ppD = 0f; var ppB = 0f; var ppS = 0f; var ppG = 0f; var ppA = 0f      // 4.32: the parts' peaks
 
             analog.bpm = bpmNow
             for (i in 0 until Cfg.TRACKS) tb[i] = 10f.pow(tracks[i].boostDb / 20f)
@@ -1284,6 +1289,7 @@ class Engine {
                 pm = drumFx.process(drumHeavy.process(pm * pv), bpmNow, beatPos) * gPads
                 l += pm
                 r += pm
+                val apm = abs(pm); if (apm > ppD) ppD = apm
                 if (pfx != null) {
                     // the pads in CUE = the whole drum bus less the bus of the others
                     val pc = pm - pfx.process(drumHeavy2.process(pmMain * pv), bpmNow, beatPos) * gPads
@@ -1294,14 +1300,18 @@ class Engine {
                 val sy = analog.fx.process(analog.render() * synthBoost * SYNTH_LIFT_ANALOG, bpmNow, beatPos) * gSynth
                 l += bz + sy
                 r += bz + sy
+                val abz = abs(bz); if (abz > ppB) ppB = abz
+                val asy = abs(sy); if (asy > ppS) ppS = asy
                 vocal.render()
                 l += vocal.outL * gRest
                 ambient.render()
+                val aam = max(abs(ambient.outL * gAmb), abs(vocal.outL * gRest)); if (aam > ppA) ppA = aam
                 l += ambient.outL * gAmb
                 r += ambient.outR * gAmb
                 // the two guitars, a little apart: rhythm left of centre, riff right
                 val gR = rhythmGtr.render() * gRhythm * SYNTH_LIFT_GTR
                 val gF = riffGtr.render() * gRiff * SYNTH_LIFT_GTR
+                val agt = max(abs(gR), abs(gF)); if (agt > ppG) ppG = agt
                 l += gR * 0.9f + gF * 0.55f
                 r += gR * 0.55f + gF * 0.9f
                 r += vocal.outR * gRest
@@ -1426,6 +1436,8 @@ class Engine {
             }
             for (i in 0 until Cfg.TRACKS) tracks[i].peak = tpk[i]
             masterPeak = mpk
+            partPeak[0] = ppD * mv; partPeak[1] = ppB * mv; partPeak[2] = ppS * mv; partPeak[3] = ppG * mv; partPeak[4] = ppA * mv
+            beatPhase = if (playing && !paused) (beatPos - kotlin.math.floor(beatPos)).toFloat() else 1f
     }
 
     // ---------------- 3.36 → MIX: offline stems (MixSend.kt) ----------------

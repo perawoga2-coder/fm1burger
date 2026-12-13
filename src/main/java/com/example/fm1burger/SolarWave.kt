@@ -18,7 +18,7 @@ import kotlin.math.sin
 
 /**
  * 4.30: the BG of the camera window, drawn live: a sun of waves and orbits whose waves move with the music.
- * Nothing is a still picture. The core follows the master level, each orbit follows one lane (1-6).
+ * Nothing is a still picture. The core follows the master level, each orbit follows one part (beat, drums, bass, synth, guitars/ambient/voice, samples).
  * It breathes slowly when nothing plays, so it is never still.
  */
 class SolarWave {

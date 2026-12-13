@@ -619,9 +619,16 @@ class SpecialMode(private val a: MainActivity) {
     /** 4.30: the BG is no picture: the Solar Frequency waves are drawn live and move with the music (SolarWave) */
     private fun background(w: Int, hh: Int): IntArray? {
         val e = a.engine
-        // (an orbit follows its sampler track; every orbit also follows the master a little, so pads, bass and synths move them too)
-        val m = e.masterPeak
-        for (i in lanePk.indices) lanePk[i] = maxOf(if (i < Cfg.TRACKS) e.tracks[i].peak else 0f, m * (0.9f - 0.1f * i))
+        // 4.32: orbit 1 = the beat, 2 = drums, 3 = bass, 4 = synth, 5 = guitars + ambient + voice, 6 = the sampler tracks
+        val pp = e.partPeak
+        var smp = 0f
+        for (i in 0 until Cfg.TRACKS) smp = maxOf(smp, e.tracks[i].peak)
+        lanePk[0] = if (e.playing) (1f - e.beatPhase) * (1f - e.beatPhase) else 0f
+        lanePk[1] = pp[0] * 2f
+        lanePk[2] = pp[1] * 2.5f
+        lanePk[3] = pp[2] * 2.5f
+        lanePk[4] = maxOf(pp[3], pp[4]) * 2.5f
+        lanePk[5] = smp
         return try {
             wave.render(w, hh, e.masterPeak, lanePk, System.currentTimeMillis() - t0)
         } catch (ex: Exception) {
