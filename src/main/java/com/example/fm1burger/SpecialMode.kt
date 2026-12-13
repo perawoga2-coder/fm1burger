@@ -395,7 +395,7 @@ class SpecialMode(private val a: MainActivity) {
         val vw = v.width.toFloat()
         val vh = v.height.toFloat()
         if (vw == 0f || vh == 0f) return
-        val res = (360 - (sensor + displayDeg()) % 360) % 360
+        val res = (sensor - displayDeg() + 360) % 360       // the turn that makes the picture upright, then it is mirrored
         val cx = vw / 2f
         val cy = vh / 2f
         val m = Matrix()
