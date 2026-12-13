@@ -151,6 +151,16 @@ class SpecialMode(private val a: MainActivity) {
         try { segmenter?.close() } catch (e: Exception) { }
     }
 
+    /** 4.30: keeps the camera window (and the effect) on top of anything that was added over the page later (FM MONITOR). */
+    fun raise() {
+        if (!open) return
+        try {
+            panel?.bringToFront()
+            fx?.bringToFront()
+        } catch (e: Exception) {
+        }
+    }
+
     fun onPause() {
         closeCamera()
     }

@@ -107,7 +107,7 @@ class MainActivity : Activity() {
     private var homeBar: View? = null
     private lateinit var syncBtn: Button
     private lateinit var camBtn: Button
-    private val special = SpecialMode(this)      // 4.20: the special mode (front camera, screen recording, screen effect)
+    val special = SpecialMode(this)      // 4.20: the special mode (front camera, screen recording, screen effect)
     private lateinit var muteAllBtn: Button
     private lateinit var bpmText: TextView
     private lateinit var bpmBar: SeekBar
@@ -675,6 +675,7 @@ class MainActivity : Activity() {
         takeBtn.visibility = if (i == TAB_HOME) View.VISIBLE else View.GONE
         screens.forEachIndexed { idx, s -> s.root.visibility = if (idx == i) View.VISIBLE else View.GONE }
         paintTabs()
+        special.raise()                                  // 4.30: the camera window stays on top on every page
         // keep the open tab visible in the scrolling tab bar
         val b = tabBtns[i]
         tabScroll.post {

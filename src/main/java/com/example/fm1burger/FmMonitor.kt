@@ -116,6 +116,7 @@ class FmMonitor(private val a: MainActivity) {
         overlay = box
         a.addContentView(box, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
         box.requestApplyInsets()
+        a.special.raise()                               // 4.30: the camera window stays over this screen too
         a.midi.mirrorListener = { id, data -> byId[id]?.scr?.feed(data) }
         expanded = null
         tick.run()                                      // the FM-1s found and asked now, then twice a second
