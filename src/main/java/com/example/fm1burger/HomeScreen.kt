@@ -155,7 +155,7 @@ object LaneClear {
             }
             Inst.BASS -> e.bass.clear()
             Inst.SYNTH -> e.analogSeq.clear()
-            Inst.AMBIENT -> e.ambient.steps.fill(false)
+            Inst.AMBIENT -> { e.ambient.steps.fill(false); e.ambient.silence() }   // 4.11: FREE (calls by itself) off too
             Inst.RHYTHM, Inst.RIFF -> {
                 val g = if (lanes.type[i] == Inst.RHYTHM) e.rhythmGtr else e.riffGtr
                 g.art.fill(MetalGuitar.OFF)

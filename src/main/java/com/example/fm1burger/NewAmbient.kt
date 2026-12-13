@@ -67,6 +67,7 @@ class NewAmbient {
     @Volatile var key = 0             // the scale's root, 0 = C
     val steps = BooleanArray(Cfg.STEPS)
     @Volatile var callReq = false
+    @Volatile var silenceReq = false    // 4.11: C on the lane: FREE off and every call that is still sounding cut
 
     // output of the last sample
     var outL = 0f
@@ -411,7 +412,20 @@ class NewAmbient {
         wOutR = r
     }
 
+    /** 4.11: a clean start (Home's C): no self-calling, no call still ringing. The audio thread does the cutting. */
+    fun silence() {
+        free = false
+        callReq = false
+        silenceReq = true
+    }
+
     fun render() {
+        if (silenceReq) {
+            silenceReq = false
+            callReq = false
+            for (v in voices) v.on = false
+            untilNext = 0
+        }
         if (callReq) {
             callReq = false
             call()

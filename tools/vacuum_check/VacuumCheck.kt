@@ -412,6 +412,7 @@ fun main(args: Array<String>) {
         ce.bass.on[0] = true; ce.bass.note[0] = 5
         ce.analogSeq.grid[0] = 1
         ce.ambient.steps[2] = true
+        ce.ambient.free = true
         ce.rhythmGtr.art[1] = MetalGuitar.CHUG
         ce.riffGtr.art[1] = MetalGuitar.OPEN; ce.riffGtr.fret[1] = 7
         ce.bank.parts[0].used = true
@@ -443,6 +444,7 @@ fun main(args: Array<String>) {
             ce.analogSeq.grid.all { it == 0 } && ce.ambient.steps.none { it } &&
             ce.rhythmGtr.art.all { it == MetalGuitar.OFF } && ce.riffGtr.art.all { it == MetalGuitar.OFF },
             "4.10 C ALL: every lane's steps off (sampler, drums, bass, synth, ambient, guitars)")
+        check(!ce.ambient.free && ce.ambient.silenceReq, "4.11 C ALL: New Ambient's FREE is off and its calls are cut")
         check((0 until LaneSetup.N).all { cl.type[it] == Inst.EMPTY || cl.type[it] == Inst.SONG },
             "4.10 C ALL: every lane is Empty (the Song rec lane stays)")
         check(ce.pads[myPad].name == "" && !ce.pads[myPad].mute && ce.pads.all { it.data == null } &&
