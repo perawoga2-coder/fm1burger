@@ -12,6 +12,9 @@ class Project(private val a: MainActivity) {
     /** True when the saved project had sounds on the pads (so a first-start kit must not replace them). */
     var hadPads = false
 
+    /** 4.18: the saved project had a sound on a Sampler track (set by load, also when [load]'s blank skips putting it in). */
+    var hadSounds = false
+
     fun save() {
         try {
             val e = a.engine
@@ -131,7 +134,7 @@ class Project(private val a: MainActivity) {
     }
 
     /** [bakeEdits] (the app's start only): a track with edits gets them baked into a new bank sound once its sound is in. */
-    fun load(bakeEdits: Boolean = false) {
+    fun load(bakeEdits: Boolean = false, blank: Boolean = false) {
         try {
             if (!file.exists()) return
             val e = a.engine
@@ -209,8 +212,9 @@ class Project(private val a: MainActivity) {
                         if (arr.sortedArray().contentEquals(IntArray(FxChain.N) { it })) t.fx.order = arr
                     }
                     val name = j.optString("sample", "")
-                    if (bakeEdits && name.isNotEmpty() && a.store.file(name).exists() && EditBake.isEdited(t)) a.bakeAfterLoad.add(i)
-                    if (name.isNotEmpty() && a.store.file(name).exists()) a.assignTrack(i, a.store.file(name))
+                    if (name.isNotEmpty()) hadSounds = true
+                    if (!blank && bakeEdits && name.isNotEmpty() && a.store.file(name).exists() && EditBake.isEdited(t)) a.bakeAfterLoad.add(i)
+                    if (!blank && name.isNotEmpty() && a.store.file(name).exists()) a.assignTrack(i, a.store.file(name))
                 }
             }
             val ps = o.optJSONArray("pads")
@@ -218,7 +222,7 @@ class Project(private val a: MainActivity) {
                 for (i in 0 until minOf(ps.length(), Cfg.PADS)) {
                     val name = ps.optString(i, "")
                     if (name.isNotEmpty()) hadPads = true
-                    if (name.isNotEmpty() && a.store.file(name).exists()) a.assignPad(i, a.store.file(name))
+                    if (!blank && name.isNotEmpty() && a.store.file(name).exists()) a.assignPad(i, a.store.file(name))
                 }
             }
             val po = o.optJSONArray("padOn")

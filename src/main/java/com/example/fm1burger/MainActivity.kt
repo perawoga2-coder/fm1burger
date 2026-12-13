@@ -161,12 +161,16 @@ class MainActivity : Activity() {
         } catch (ex: Exception) {
         }
         engine.start()
-        project.load(true)                                       // 4.16: edits baked into a new bank sound
+        project.load(blank = true)                              // 4.18: the app opens on a blank page: the sounds are not put in
         SynthSave.load(File(filesDir, "synth.json"), engine.bass, engine.analog)
         BassBank.restore(this)                                  // 3.50
         VocalSave.load(File(filesDir, "vocal.json"), engine.vocal)
         AmbientSave.load(File(filesDir, "ambient.json"), engine.ambient)
         GuitarSave.load(File(filesDir, "guitars.json"), engine.rhythmGtr, engine.riffGtr, engine.drumHeavy)
+        // 4.18: the last session's work is kept for RESUME (only when there was work: a blank last session must not
+        // replace what RESUME keeps), then the page is blank: no sound, no step, the lanes Empty
+        if (project.hadSounds || !LaneClear.isBlank(engine)) ResumeSnap.take(filesDir)
+        LaneClear.everything(engine, lanes)
         Fm1SampleLink.loud = getSharedPreferences("fm1", MODE_PRIVATE).getInt("loud", 1).coerceIn(0, 2)
         engine.bank.soundLoader = { name -> store.loadEngine(name) }      // (3.34: the slots' sounds, off the audio thread)
         engine.bank.load(File(filesDir, "parts.json"))
@@ -839,7 +843,7 @@ class MainActivity : Activity() {
                 engine.previewStop()
                 ResumeSnap.write(filesDir, kept)
                 LaneClear.everything(engine, lanes)
-                project.load()
+                project.load(true)                      // (4.16: the edits are baked into a new bank sound)
                 SynthSave.load(File(filesDir, "synth.json"), engine.bass, engine.analog)
                 AmbientSave.load(File(filesDir, "ambient.json"), engine.ambient)
                 GuitarSave.load(File(filesDir, "guitars.json"), engine.rhythmGtr, engine.riffGtr, engine.drumHeavy)
