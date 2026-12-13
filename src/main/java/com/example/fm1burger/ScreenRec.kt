@@ -66,7 +66,7 @@ class ScreenRecService : Service() {
         }
         try {
             val mpm = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
-            val proj = mpm.getMediaProjection(code, d)
+            val proj = mpm.getMediaProjection(code, d)!!
             data = null
             val r = ScreenRecorder(this, proj, newFile(this))
             r.micOn = micOnAtStart
