@@ -153,7 +153,7 @@ class MainActivity : Activity() {
         } catch (ex: Exception) {
         }
         engine.start()
-        project.load()
+        project.load(true)                                       // 4.16: edits baked into a new bank sound
         SynthSave.load(File(filesDir, "synth.json"), engine.bass, engine.analog)
         BassBank.restore(this)                                  // 3.50
         VocalSave.load(File(filesDir, "vocal.json"), engine.vocal)
@@ -2154,6 +2154,9 @@ class MainActivity : Activity() {
     }
 
     /** [fresh]: a new sound for the track (recorded, loaded, picked): the track starts clean (Track.freshSound). */
+    /** 4.16: tracks whose edits are baked as soon as their sound has loaded (the start of the app). */
+    val bakeAfterLoad = HashSet<Int>()
+
     fun assignTrack(i: Int, f: File?, fresh: Boolean = false) {
         if (fresh && f != null && i in engine.tracks.indices) engine.tracks[i].freshSound()
         if (f == null) {
@@ -2165,6 +2168,7 @@ class MainActivity : Activity() {
             val d = store.loadEngine(f.name)
             runOnUiThread {
                 if (d == null) ui.toast("Cannot read ${f.name}") else engine.setSample(i, f.name, d)
+                if (d != null && bakeAfterLoad.remove(i)) EditBake.bake(this, i)
                 refreshCurrent()
             }
         }.start()

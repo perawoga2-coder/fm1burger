@@ -130,7 +130,8 @@ class Project(private val a: MainActivity) {
         }
     }
 
-    fun load() {
+    /** [bakeEdits] (the app's start only): a track with edits gets them baked into a new bank sound once its sound is in. */
+    fun load(bakeEdits: Boolean = false) {
         try {
             if (!file.exists()) return
             val e = a.engine
@@ -208,6 +209,7 @@ class Project(private val a: MainActivity) {
                         if (arr.sortedArray().contentEquals(IntArray(FxChain.N) { it })) t.fx.order = arr
                     }
                     val name = j.optString("sample", "")
+                    if (bakeEdits && name.isNotEmpty() && a.store.file(name).exists() && EditBake.isEdited(t)) a.bakeAfterLoad.add(i)
                     if (name.isNotEmpty() && a.store.file(name).exists()) a.assignTrack(i, a.store.file(name))
                 }
             }

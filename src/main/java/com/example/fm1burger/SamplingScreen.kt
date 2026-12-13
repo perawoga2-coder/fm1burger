@@ -522,74 +522,7 @@ class SamplingScreen(private val a: MainActivity) : Screen {
      * The track's sound as you hear it from one note: the part kept, reverse, pitch, the boost, and (bake) the
      * effects with a tail for reverb / delay. Mono 44.1 kHz.
      */
-    private fun render(bake: Boolean): FloatArray? {
-        val tt = t()
-        val d = tt.data ?: return null
-        val i0 = (tt.start * d.size).toInt().coerceIn(0, d.size - 1)
-        val i1 = (tt.end * d.size).toInt().coerceIn(i0 + 1, d.size)
-        var x = d.copyOfRange(i0, i1)
-        if (tt.reverse) x.reverse()
-        if (tt.pitch != 0) {
-            val r = 2.0.pow(tt.pitch / 12.0)
-            val n = max(1, (x.size / r).toInt())
-            val y = FloatArray(n)
-            for (k in 0 until n) {
-                val p = k * r
-                val j = p.toInt()
-                val fr = (p - j).toFloat()
-                val v0 = x[min(j, x.size - 1)]
-                val v1 = x[min(j + 1, x.size - 1)]
-                y[k] = v0 + (v1 - v0) * fr
-            }
-            x = y
-        }
-        // 3.41: the small loop, as it plays: its first part repeated for as long as the part kept lasts
-        if (tt.micro > 0) {
-            val len = (Pat.barFrames(e.bpmF) / tt.micro).toInt().coerceAtLeast(64)
-            if (len < x.size) {
-                val y = FloatArray(x.size)
-                val fade = min(48, len / 4)
-                for (k in y.indices) {
-                    val j = k % len
-                    val w = when {
-                        j < fade && k >= len -> j / fade.toFloat()          // (no fade-in on the very first one)
-                        j >= len - fade -> (len - 1 - j) / fade.toFloat()
-                        else -> 1f
-                    }
-                    y[k] = x[j] * w
-                }
-                x = y
-            }
-        }
-        val g = 10f.pow(tt.boostDb / 20f)
-        if (g != 1f) for (k in x.indices) x[k] *= g
-        if (bake) {
-            val src = tt.fx
-            val fx = FxChain()
-            for (k in 0 until FxChain.N) {
-                fx.on[k] = src.on[k]
-                fx.a[k] = src.a[k]
-                fx.b[k] = src.b[k]
-            }
-            fx.order = src.order.copyOf()
-            fx.intensity = src.intensity
-            val tail = if (src.on[2] || src.on[3] || src.on[FxChain.ECHO]) Cfg.SR * 3 / 2 else 0
-            val out = FloatArray(x.size + tail)
-            val bpm = e.bpmF
-            var beat = 0.0
-            val inc = bpm / 60.0 / Cfg.SR
-            val rob = RobotFx()
-            for (k in out.indices) {
-                out[k] = fx.process(rob.process(if (k < x.size) x[k] else 0f, tt.robot), bpm, beat)
-                beat += inc
-            }
-            x = out
-        }
-        var pk = 0f
-        for (v in x) pk = max(pk, abs(v))
-        if (pk > 0.98f) for (k in x.indices) x[k] *= 0.98f / pk
-        return x
-    }
+    private fun render(bake: Boolean): FloatArray? = SoundRender.render(e, t(), bake)   // 4.16: the code moved to SoundRender
 
     private fun baseName(): String {
         val n = t().sampleName.removeSuffix(".wav")
