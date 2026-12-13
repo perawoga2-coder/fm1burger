@@ -110,6 +110,14 @@ class MainActivity : Activity() {
     private lateinit var bpmText: TextView
     private lateinit var bpmBar: SeekBar
     private lateinit var statusText: TextView
+
+    /** 4.17: a short name in the status line when a button is pressed (like a small display on gear), for a moment. */
+    private var hintText = ""
+    private var hintUntil = 0L
+    fun hint(text: String) {
+        hintText = "\u25B8 $text"
+        hintUntil = android.os.SystemClock.uptimeMillis() + 2500
+    }
     private lateinit var statusDot: View
     private lateinit var tabScroll: HorizontalScrollView
     private lateinit var homeFab: Button
@@ -438,7 +446,7 @@ class MainActivity : Activity() {
         val names = listOf("Sampling", "Steps", "Mixer", "Maker Bank", "Edit", "FX", "Drum steps", "Analog synth", "Voice", "Song", "Lanes", "New Ambient", "Guitars", "Bassline", "Setup", "Automation", "MPC")
         val btns = ArrayList<Button>()
         names.forEachIndexed { i, n ->
-            val b = ui.button(n) { showTab(i) }
+            val b = ui.button(n) { hint(n.uppercase()); showTab(i) }
             // 4.13: the page names (MPC, Drum steps, Bassline ...) bigger and bolder, easy to read
             b.textSize = 17f
             b.typeface = Ui.BOLD
@@ -461,7 +469,7 @@ class MainActivity : Activity() {
         val nav = ui.row()
         nav.setPadding(ui.dp(10), ui.dp(4), ui.dp(2), ui.dp(4))
         // 4.00-pro: Back (one page back), first in the bar, hidden on Home
-        backBtn = ui.button("‹ Back") { goBack() }
+        backBtn = ui.button("‹ Back") { hint("BACK"); goBack() }
         backBtn.textSize = 12f
         backBtn.minHeight = ui.dp(40)
         backBtn.minimumHeight = ui.dp(40)
@@ -472,7 +480,10 @@ class MainActivity : Activity() {
         })
         for (k in SECTION_NAMES.indices) {
             // 4.09: SAMPLE is bigger and in the Sampler's own color; on Home it slides the sample sheet down
-            val b = ui.button(SECTION_NAMES[k]) { if (k == 1 && cur == TAB_HOME) homeScreen.toggleSheet() else openSection(k) }
+            val b = ui.button(SECTION_NAMES[k]) {
+                hint(if (k == 1 && cur == TAB_HOME) "SAMPLE" else SECTION_NAMES[k].removePrefix("\u2302 ").uppercase())
+                if (k == 1 && cur == TAB_HOME) homeScreen.toggleSheet() else openSection(k)
+            }
             b.textSize = if (k == 1) 15f else 12f
             b.minHeight = ui.dp(if (k == 1) 48 else 40)
             b.minimumHeight = ui.dp(if (k == 1) 48 else 40)
@@ -508,25 +519,26 @@ class MainActivity : Activity() {
         hxText.addView(hxHint)
         hx.addView(hxText, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         // 3.70: the FM-1's own screen, full size, over the USB cable (STACK 4.19-beta or newer)
-        hx.addView(ui.button("FM MONITOR") { fmMonitor.open() },
+        hx.addView(ui.button("FM MONITOR") { hint("FM MONITOR"); fmMonitor.open() },
             LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, ui.dp(40)).also { it.marginStart = ui.dp(8) })
         // 3.56: the FM-1's whole song (STACK) onto lanes 1 to 8
-        hx.addView(ui.button("VACUUM FM-1") { Vacuum(this).start() },
+        hx.addView(ui.button("VACUUM FM-1") { hint("VACUUM FM-1"); Vacuum(this).start() },
             LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, ui.dp(40)).also { it.marginStart = ui.dp(8) })
         hx.addView(ui.button("Reset lanes") {
+            hint("RESET LANES")
             lanes.reset()
             homeScreen.refresh()
         }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, ui.dp(40)).also { it.marginStart = ui.dp(8) })
         // 3.83: C ALL: every lane's steps off (asks first)
-        hx.addView(ui.button("C all") { homeScreen.confirmClearAll() },
+        hx.addView(ui.button("C all") { hint("C ALL"); homeScreen.confirmClearAll() },
             LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, ui.dp(40)).also { it.marginStart = ui.dp(8) })
         // 4.15: NEW (a blank page, without leaving the app) and RESUME (the work from before NEW comes back)
-        hx.addView(ui.button("NEW") { newPage() },
+        hx.addView(ui.button("NEW") { hint("NEW"); newPage() },
             LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, ui.dp(40)).also { it.marginStart = ui.dp(8) })
-        hx.addView(ui.button("RESUME") { resumePage() },
+        hx.addView(ui.button("RESUME") { hint("RESUME"); resumePage() },
             LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, ui.dp(40)).also { it.marginStart = ui.dp(8) })
         // 4.01: everything on Home into Q2 of the song (asks first)
-        hx.addView(ui.button("COPY \u2192 Q2") { homeScreen.confirmCopyToQ2() },
+        hx.addView(ui.button("COPY \u2192 Q2") { hint("COPY \u2192 Q2"); homeScreen.confirmCopyToQ2() },
             LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, ui.dp(40)).also { it.marginStart = ui.dp(8) })
         barRow.addView(hx, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1.3f))
         homeBar = hx
@@ -539,7 +551,7 @@ class MainActivity : Activity() {
         for (s in screens) content.addView(s.root)
 
         // a floating Home button on every page except Home itself
-        homeFab = ui.button("⌂  Home") { showTab(TAB_HOME) }
+        homeFab = ui.button("⌂  Home") { hint("HOME"); showTab(TAB_HOME) }
         homeFab.textSize = 14f
         homeFab.typeface = Ui.BOLD
         homeFab.setPadding(ui.dp(18), 0, ui.dp(20), 0)
@@ -1678,6 +1690,11 @@ class MainActivity : Activity() {
             } else {
                 sl.ifEmpty { "Ready. Press ▶ to play." }
             }
+        }
+        // 4.17: a button was just pressed: its name, small, for a moment (recording and PREPARE say their own things below)
+        if (hintText.isNotEmpty() && android.os.SystemClock.uptimeMillis() < hintUntil && rec.isEmpty()) {
+            stCol = Theme.TEXT
+            stText = hintText
         }
         val mr = engine.mixRec
         if (mr.autoStopped) {
