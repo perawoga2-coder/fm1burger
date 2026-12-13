@@ -184,7 +184,10 @@ class HomeScreen(private val a: MainActivity) : Screen {
     private val lanes = a.lanes
     private val scroll = ScrollView(a)
     // 4.06: the N / T / bar row stays at the top; only the lanes scroll under it
-    override val root = LinearLayout(a)
+    override val root = android.widget.FrameLayout(a)
+    private val body = LinearLayout(a)
+    /** 4.09: the SAMPLE sheet, slid down over the top third of the page */
+    val sheet = SampleSheet(a)
     private val content = ui.col()
     private val numBtns = ArrayList<Button>()
     private val icons = ArrayList<InstIconView>()
@@ -208,7 +211,7 @@ class HomeScreen(private val a: MainActivity) : Screen {
         // 3.23: the name, the version, the hint and Reset lanes are in the page bar's row (MainActivity); the lanes
         // take the room, as tall as the screen lets them (48 dp at least)
         content.setPadding(ui.dp(10), ui.dp(8), ui.dp(10), ui.dp(8))
-        root.orientation = LinearLayout.VERTICAL
+        body.orientation = LinearLayout.VERTICAL
         scroll.addView(content)
         val list = ui.col()
         list.background = ui.chamfer(Theme.PANEL, 12, Theme.LINE, 1)
@@ -264,8 +267,18 @@ class HomeScreen(private val a: MainActivity) : Screen {
         barRow.addView(followBtn, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, ui.dp(32)).also { it.marginStart = ui.dp(6) })
         barRow.setPadding(ui.dp(4), 0, 0, ui.dp(6))
         barRow.setPadding(ui.dp(14), ui.dp(6), 0, ui.dp(4))
-        root.addView(barRow, ui.fullWidth(0))
-        root.addView(scroll, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
+        body.addView(barRow, ui.fullWidth(0))
+        body.addView(scroll, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
+        root.addView(body, android.widget.FrameLayout.LayoutParams(-1, -1))
+        root.addView(sheet.view, android.widget.FrameLayout.LayoutParams(-1, ui.dp(200), android.view.Gravity.TOP).also {
+            it.setMargins(ui.dp(10), ui.dp(6), ui.dp(10), 0)
+        })
+        sheet.onClose = { closeSheet() }
+        root.addOnLayoutChangeListener { _, _, t, _, b, _, _, _, _ ->
+            val h = ((b - t) / 3).coerceAtLeast(ui.dp(170))
+            val lp = sheet.view.layoutParams
+            if (lp.height != h) { lp.height = h; sheet.view.layoutParams = lp }
+        }
         for (i in 0 until LaneSetup.N) list.addView(buildLane(i))
         content.addView(list, ui.fullWidth(0))
         paintBars()
@@ -603,6 +616,26 @@ class HomeScreen(private val a: MainActivity) : Screen {
             .show()
     }
 
+    /** 4.09: the SAMPLE button on Home: slide the sheet down (or back up) */
+    fun toggleSheet() { if (sheet.isOpen) closeSheet() else openSheet() }
+
+    private fun openSheet() {
+        sheet.paint()
+        sheet.view.visibility = View.VISIBLE
+        sheet.view.translationY = -sheet.view.height.toFloat().coerceAtLeast(ui.dp(200).toFloat())
+        sheet.view.animate().translationY(0f).setDuration(180).start()
+        body.animate().alpha(0.6f).setDuration(180).start()
+        a.refreshSampleButton()
+    }
+
+    private fun closeSheet() {
+        body.animate().alpha(1f).setDuration(160).start()
+        sheet.view.animate().translationY(-sheet.view.height.toFloat()).setDuration(160).withEndAction {
+            sheet.view.visibility = View.GONE
+        }.start()
+        a.refreshSampleButton()
+    }
+
     override fun onShow() {
         seenPage = -1L
         paintBars()
@@ -616,6 +649,7 @@ class HomeScreen(private val a: MainActivity) : Screen {
     private val seenVol = FloatArray(LaneSetup.N) { -1f }
 
     override fun onTick() {
+        sheet.tick()
         // a mute changed on another page (Mixer, Synth, Pads...): show it here too
         // (3.28: or a lane got another sound: its icon follows)
         var changed = false

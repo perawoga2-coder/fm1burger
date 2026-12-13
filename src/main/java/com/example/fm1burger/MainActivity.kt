@@ -47,7 +47,7 @@ class MainActivity : Activity() {
             intArrayOf(9, 15),                      // Song, automation
             intArrayOf(14)                          // Setup
         )
-        val SECTION_NAMES = arrayOf("⌂ Home", "Sampler", "Instruments", "Song", "Setup")
+        val SECTION_NAMES = arrayOf("⌂ Home", "SAMPLE", "Instruments", "Song", "Setup")
         const val TAB_EDIT = 4
         const val TAB_FX = 5
         const val TAB_PADS = 6
@@ -468,13 +468,14 @@ class MainActivity : Activity() {
             it.marginEnd = ui.dp(10)
         })
         for (k in SECTION_NAMES.indices) {
-            val b = ui.button(SECTION_NAMES[k]) { openSection(k) }
-            b.textSize = 12f
-            b.minHeight = ui.dp(40)
-            b.minimumHeight = ui.dp(40)
+            // 4.09: SAMPLE is bigger and in the Sampler's own color; on Home it slides the sample sheet down
+            val b = ui.button(SECTION_NAMES[k]) { if (k == 1 && cur == TAB_HOME) homeScreen.toggleSheet() else openSection(k) }
+            b.textSize = if (k == 1) 15f else 12f
+            b.minHeight = ui.dp(if (k == 1) 48 else 40)
+            b.minimumHeight = ui.dp(if (k == 1) 48 else 40)
             b.setPadding(ui.dp(10), ui.dp(6), ui.dp(10), ui.dp(6))
             navBtns.add(b)
-            nav.addView(b, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, ui.dp(40)).also {
+            nav.addView(b, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, ui.dp(if (k == 1) 48 else 40)).also {
                 it.marginEnd = ui.dp(4)
             })
         }
@@ -565,6 +566,13 @@ class MainActivity : Activity() {
     }
 
     /** Bottom bar: open a section on the page used last in it. */
+    /** 4.09: SAMPLE shows solid while its sheet is open */
+    fun refreshSampleButton() {
+        if (!::homeScreen.isInitialized || navBtns.size < 2) return
+        val c = Inst.color(Inst.SAMPLE)
+        if (homeScreen.sheet.isOpen) ui.styleButton(navBtns[1], true, c, 10) else ui.styleOutline(navBtns[1], c, false, 10)
+    }
+
     fun openSection(k: Int) {
         showTab(lastInSection[k])
     }
@@ -620,7 +628,8 @@ class MainActivity : Activity() {
             segRow.visibility = if (SECTIONS[sec].size > 1) View.VISIBLE else View.GONE   // (3.79: the section buttons stay)
         }
         for (k in navBtns.indices) {
-            if (k == sec) ui.styleButton(navBtns[k], true, Theme.ACCENT, 14)
+            if (k == 1) ui.styleOutline(navBtns[k], Inst.color(Inst.SAMPLE), false, 10)   // 4.09: SAMPLE keeps its own color
+            else if (k == sec) ui.styleButton(navBtns[k], true, Theme.ACCENT, 14)
             else {
                 navBtns[k].background = ui.touchBg(ui.bg(Theme.PANEL, 14), 14)
                 navBtns[k].setTextColor(Theme.DIM)
