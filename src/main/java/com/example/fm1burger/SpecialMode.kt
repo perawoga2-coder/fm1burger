@@ -87,9 +87,9 @@ class SpecialMode(private val a: MainActivity) {
     private var reader: ImageReader? = null
     private var segmenter: com.google.mlkit.vision.segmentation.Segmenter? = null
     private var argb: IntArray? = null
-    private var bgPix: IntArray? = null
-    private var bgW = 0
-    private var bgH = 0
+    private val wave = SolarWave()
+    private val lanePk = FloatArray(6)
+    private val t0 = System.currentTimeMillis()
     @Volatile private var framePending = false
     private var keyLevel = 3                     // 4.26: KEY 1-5: how hard the cut is (1 soft, the room shows through; 5 hard edge)
     private var keyBtn: Button? = null
@@ -616,24 +616,17 @@ class SpecialMode(private val a: MainActivity) {
         return out
     }
 
-    /** the Solar Frequency picture, filled to the size of the camera picture (cached) */
+    /** 4.30: the BG is no picture: the Solar Frequency waves are drawn live and move with the music (SolarWave) */
     private fun background(w: Int, hh: Int): IntArray? {
-        val c = bgPix
-        if (c != null && bgW == w && bgH == hh) return c
-        val src = BitmapFactory.decodeResource(a.resources, R.drawable.solar_frequency) ?: return null
-        val s = maxOf(w.toFloat() / src.width, hh.toFloat() / src.height)
-        val bmp = Bitmap.createBitmap(w, hh, Bitmap.Config.ARGB_8888)
-        val cv = Canvas(bmp)
-        val m = Matrix()
-        m.postScale(s, s)
-        m.postTranslate((w - src.width * s) / 2f, (hh - src.height * s) / 2f)
-        cv.drawBitmap(src, m, Paint(Paint.FILTER_BITMAP_FLAG))
-        val arr = IntArray(w * hh)
-        bmp.getPixels(arr, 0, w, 0, 0, w, hh)
-        bgPix = arr
-        bgW = w
-        bgH = hh
-        return arr
+        val e = a.engine
+        // (an orbit follows its sampler track; every orbit also follows the master a little, so pads, bass and synths move them too)
+        val m = e.masterPeak
+        for (i in lanePk.indices) lanePk[i] = maxOf(if (i < Cfg.TRACKS) e.tracks[i].peak else 0f, m * (0.9f - 0.1f * i))
+        return try {
+            wave.render(w, hh, e.masterPeak, lanePk, System.currentTimeMillis() - t0)
+        } catch (ex: Exception) {
+            null
+        }
     }
 
     private fun yuvToArgb(img: Image, out: IntArray, w: Int, hh: Int) {
