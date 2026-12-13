@@ -48,6 +48,9 @@ class ScreenRecService : Service() {
         var data: Intent? = null
         @Volatile var rec: ScreenRecorder? = null
         var micOnAtStart = false
+        /** 4.29: LIVE: the server address and the stream key for the next start (cleared when used; the key is never saved) */
+        var liveUrl: String? = null
+        var liveKey: String? = null
         /** called on the main thread: the saved place (text), or null when it failed */
         var onFinished: ((String?) -> Unit)? = null
         const val CH = "screenrec"
@@ -68,7 +71,11 @@ class ScreenRecService : Service() {
             val mpm = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
             val proj = mpm.getMediaProjection(code, d)!!
             data = null
-            val r = ScreenRecorder(this, proj, newFile(this))
+            val lu = liveUrl
+            val lk = liveKey
+            liveUrl = null
+            liveKey = null
+            val r = ScreenRecorder(this, proj, newFile(this), if (lu != null && lk != null) LiveSpec(lu, lk) else null)
             r.micOn = micOnAtStart
             r.start()
             rec = r
@@ -101,8 +108,11 @@ class ScreenRecService : Service() {
     }
 }
 
+class LiveSpec(val url: String, val key: String)
+
 /** Screen + the sound of the app + (when the mic is on) the voice, into one MP4 (H.264 + AAC). */
-class ScreenRecorder(private val ctx: Context, private val proj: MediaProjection, private val outFile: File) {
+class ScreenRecorder(private val ctx: Context, private val proj: MediaProjection, private val outFile: File,
+                     private val live: LiveSpec? = null) {
     companion object {
         const val RATE = 44100
         const val FR = 1024
@@ -110,6 +120,20 @@ class ScreenRecorder(private val ctx: Context, private val proj: MediaProjection
 
     @Volatile var micOn = false
     @Volatile var running = false
+    /** 4.29: LIVE: 0 = not live, 1 = connecting, 2 = on air, 3 = failed (the file keeps recording) */
+    @Volatile var liveState = 0
+    @Volatile var liveError: String? = null
+    @Volatile private var rtmp: RtmpClient? = null
+    private val liveLock = Object()
+    private var spsB: ByteArray? = null
+    private var ppsB: ByteArray? = null
+    private var ascB: ByteArray? = null
+    private var sentV = false
+    private var sentA = false
+    @Volatile private var needKey = true
+    private var liveBase = -1L
+    private var liveW = 0
+    private var liveH = 0
     @Volatile private var stopped = false
     var startedAt = 0L
 
@@ -162,14 +186,22 @@ class ScreenRecorder(private val ctx: Context, private val proj: MediaProjection
         val rm = DisplayMetrics()
         (ctx.getSystemService(Context.WINDOW_SERVICE) as WindowManager).defaultDisplay.getRealMetrics(rm)
         val big = maxOf(rm.widthPixels, rm.heightPixels).toFloat()
-        val sc = if (big > 1920f) 1920f / big else 1f
+        val cap = if (live != null) 1280f else 1920f             // 4.29: a live is 1280 wide at most (steady on a phone network)
+        val sc = if (big > cap) cap / big else 1f
         val ew = maxOf(16, (rm.widthPixels * sc).toInt() / 16 * 16)
         val eh = maxOf(16, (rm.heightPixels * sc).toInt() / 16 * 16)
 
         val vf = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, ew, eh)
         vf.setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface)
-        vf.setInteger(MediaFormat.KEY_BIT_RATE, 8_000_000)
+        vf.setInteger(MediaFormat.KEY_BIT_RATE, if (live != null) 4_500_000 else 8_000_000)
         vf.setInteger(MediaFormat.KEY_FRAME_RATE, 30)
+        if (live != null) {
+            // a steady 30 pictures a second even when the screen does not change, and a steady data rate
+            vf.setInteger(MediaFormat.KEY_BITRATE_MODE, MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_CBR)
+            vf.setLong(MediaFormat.KEY_REPEAT_PREVIOUS_FRAME_AFTER, 33_000L)
+        }
+        liveW = ew
+        liveH = eh
         vf.setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 1)
         val ve = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_VIDEO_AVC)
         ve.configure(vf, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
@@ -191,7 +223,7 @@ class ScreenRecorder(private val ctx: Context, private val proj: MediaProjection
             if (Build.VERSION.SDK_INT >= 29) pb = makePlaybackCapture()
             mic = makeMic()
         }
-        hasAudio = pb != null || mic != null
+        hasAudio = pb != null || mic != null || live != null      // a live always carries sound (silence when nothing plays)
         if (hasAudio) {
             val af = MediaFormat.createAudioFormat(MediaFormat.MIMETYPE_AUDIO_AAC, RATE, 2)
             af.setInteger(MediaFormat.KEY_AAC_PROFILE, MediaCodecInfo.CodecProfileLevel.AACObjectLC)
@@ -204,6 +236,7 @@ class ScreenRecorder(private val ctx: Context, private val proj: MediaProjection
         }
         muxer = MediaMuxer(outFile.path, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
         running = true
+        if (live != null) startLive()
         startedAt = android.os.SystemClock.elapsedRealtime()
         vThread = Thread({ videoLoop() }, "scr-video").also { it.start() }
         if (hasAudio) {
@@ -236,6 +269,122 @@ class ScreenRecorder(private val ctx: Context, private val proj: MediaProjection
         if (r.state == AudioRecord.STATE_INITIALIZED) r else { r.release(); null }
     } catch (e: Exception) {
         null
+    }
+
+    // ---------------- LIVE (4.29) ----------------
+    private fun startLive() {
+        val l = live ?: return
+        liveState = 1
+        Thread({
+            try {
+                val r = RtmpClient(l.url, l.key)
+                r.connect()
+                r.sendMetadata(liveW, liveH, 30, 4500, RATE)
+                rtmp = r
+                synchronized(liveLock) { pushConfigs() }
+                needKey = true
+                try {
+                    val b = android.os.Bundle()
+                    b.putInt(MediaCodec.PARAMETER_KEY_REQUEST_SYNC_FRAME, 0)
+                    venc?.setParameters(b)               // a key frame now, so the picture starts at once
+                } catch (e: Exception) { }
+                liveState = 2
+            } catch (e: Exception) {
+                liveError = e.message ?: "The live did not start"
+                liveState = 3
+            }
+        }, "scr-live").start()
+    }
+
+    /** 0 not live, 1 connecting, 2 on air, 3 failed */
+    fun liveStatus(): Int {
+        if (live == null) return 0
+        val r = rtmp
+        if (liveState == 2 && r != null && !r.isOpen) {
+            liveError = r.error ?: "The live connection closed"
+            liveState = 3
+        }
+        return liveState
+    }
+
+    private fun pushConfigs() {
+        val r = rtmp ?: return
+        if (!sentV) {
+            val s1 = spsB
+            val p1 = ppsB
+            if (s1 != null && p1 != null) { r.sendVideoConfig(s1, p1); sentV = true }
+        }
+        if (!sentA) {
+            val a1 = ascB
+            if (a1 != null) { r.sendAudioConfig(a1); sentA = true }
+        }
+    }
+
+    private fun stripStart(b: ByteBuffer?): ByteArray? {
+        if (b == null) return null
+        val d = ByteArray(b.remaining())
+        b.duplicate().get(d)
+        var k = 0
+        if (d.size > 4 && d[0].toInt() == 0 && d[1].toInt() == 0 && d[2].toInt() == 0 && d[3].toInt() == 1) k = 4
+        else if (d.size > 3 && d[0].toInt() == 0 && d[1].toInt() == 0 && d[2].toInt() == 1) k = 3
+        return d.copyOfRange(k, d.size)
+    }
+
+    /** Annex B (start codes) to length-prefixed NAL units, without SPS / PPS / AUD (those went in the config) */
+    private fun toAvcc(d: ByteArray): ByteArray {
+        val out = java.io.ByteArrayOutputStream(d.size + 16)
+        var i = 0
+        var start = -1
+        fun flush(end: Int) {
+            if (start in 0 until end) {
+                val t = d[start].toInt() and 31
+                if (t != 7 && t != 8 && t != 9) {
+                    val n = end - start
+                    out.write(n shr 24); out.write(n shr 16); out.write(n shr 8); out.write(n)
+                    out.write(d, start, n)
+                }
+            }
+        }
+        while (i + 3 <= d.size) {
+            val sc3 = d[i].toInt() == 0 && d[i + 1].toInt() == 0 && d[i + 2].toInt() == 1
+            val sc4 = i + 4 <= d.size && d[i].toInt() == 0 && d[i + 1].toInt() == 0 && d[i + 2].toInt() == 0 && d[i + 3].toInt() == 1
+            if (sc3 || sc4) {
+                flush(i)
+                i += if (sc4) 4 else 3
+                start = i
+            } else i++
+        }
+        flush(d.size)
+        return out.toByteArray()
+    }
+
+    private fun liveVideo(buf: ByteBuffer, info: MediaCodec.BufferInfo, ptsUs: Long) {
+        val r = rtmp ?: return
+        if (!sentV) return
+        val key = info.flags and MediaCodec.BUFFER_FLAG_KEY_FRAME != 0
+        if (needKey) { if (!key) return; needKey = false }
+        val d = buf.duplicate()
+        d.position(info.offset)
+        d.limit(info.offset + info.size)
+        val bytes = ByteArray(info.size)
+        d.get(bytes)
+        val avcc = toAvcc(bytes)
+        if (avcc.isEmpty()) return
+        val ms = ptsUs / 1000
+        if (liveBase < 0) liveBase = ms
+        r.sendVideo(avcc, 0, avcc.size, key, maxOf(0L, ms - liveBase))
+    }
+
+    private fun liveAudio(buf: ByteBuffer, info: MediaCodec.BufferInfo) {
+        val r = rtmp ?: return
+        if (!sentA || liveBase < 0) return                // the sound starts with the first picture
+        val d = buf.duplicate()
+        d.position(info.offset)
+        d.limit(info.offset + info.size)
+        val bytes = ByteArray(info.size)
+        d.get(bytes)
+        val ms = info.presentationTimeUs / 1000
+        r.sendAudio(bytes, 0, bytes.size, maxOf(0L, ms - liveBase))
     }
 
     // ---- writing to the file (both encoders come here) ----
@@ -278,11 +427,17 @@ class ScreenRecorder(private val ctx: Context, private val proj: MediaProjection
                         vTrack = muxer!!.addTrack(ve.outputFormat)
                         tryStartMux()
                     }
+                    if (live != null) synchronized(liveLock) {
+                        spsB = stripStart(ve.outputFormat.getByteBuffer("csd-0"))
+                        ppsB = stripStart(ve.outputFormat.getByteBuffer("csd-1"))
+                        pushConfigs()
+                    }
                 } else if (i >= 0) {
                     val buf = ve.getOutputBuffer(i)
                     if (info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG != 0) info.size = 0
                     if (info.size > 0 && buf != null) {
                         if (firstV < 0) firstV = info.presentationTimeUs
+                        if (live != null) liveVideo(buf, info, info.presentationTimeUs - firstV)
                         write(vTrack, buf, info, info.presentationTimeUs - firstV)
                     }
                     ve.releaseOutputBuffer(i, false)
@@ -362,10 +517,22 @@ class ScreenRecorder(private val ctx: Context, private val proj: MediaProjection
                     aTrack = muxer!!.addTrack(ae.outputFormat)
                     tryStartMux()
                 }
+                if (live != null) synchronized(liveLock) {
+                    val b = ae.outputFormat.getByteBuffer("csd-0")
+                    if (b != null) {
+                        val d = ByteArray(b.remaining())
+                        b.duplicate().get(d)
+                        ascB = d
+                    }
+                    pushConfigs()
+                }
             } else if (i >= 0) {
                 val buf = ae.getOutputBuffer(i)
                 if (info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG != 0) info.size = 0
-                if (info.size > 0 && buf != null) write(aTrack, buf, info, info.presentationTimeUs)
+                if (info.size > 0 && buf != null) {
+                    if (live != null) liveAudio(buf, info)
+                    write(aTrack, buf, info, info.presentationTimeUs)
+                }
                 ae.releaseOutputBuffer(i, false)
                 if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) return
             } else if (i == MediaCodec.INFO_TRY_AGAIN_LATER) {
@@ -379,6 +546,7 @@ class ScreenRecorder(private val ctx: Context, private val proj: MediaProjection
         if (stopped) return
         stopped = true
         running = false
+        try { rtmp?.close() } catch (e: Exception) { }
         Thread {
             try { venc?.signalEndOfInputStream() } catch (e: Exception) { }
             vThread?.join(4000)

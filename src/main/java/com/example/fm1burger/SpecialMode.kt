@@ -73,6 +73,8 @@ class SpecialMode(private val a: MainActivity) {
     private var fxBtn: Button? = null
     private var scrBtn: Button? = null
     private var bgBtn: Button? = null
+    private var liveBtn: Button? = null
+    private var lastLive = 0
     private var micOn = false
     private var fxStyle = 0
     private var wantOpen = false
@@ -222,6 +224,10 @@ class SpecialMode(private val a: MainActivity) {
         keyBtn = small("KEY 3") { keyLevel = (keyLevel + 1) % 7; refresh() }
         row2.addView(keyBtn, ui.w(1f, 2))
         p.addView(row2, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+        val row3 = ui.row()
+        liveBtn = small("LIVE") { toggleLive() }
+        row3.addView(liveBtn, ui.w(1f, 2))
+        p.addView(row3, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
 
         // drag the window by the picture
         var dx = 0f
@@ -286,6 +292,21 @@ class SpecialMode(private val a: MainActivity) {
             it.text = when (fxStyle) { 1 -> "FX CLR"; 2 -> "FX WRP"; 3 -> "FX CYB"; else -> "FX OFF" }
             ui.styleButton(it, fxStyle > 0, Theme.PURPLE)
         }
+        liveBtn?.let {
+            val st = rec?.liveStatus() ?: 0
+            if (st == 3 && lastLive != 3) a.ui.toast(rec?.liveError ?: "The live stopped")
+            lastLive = st
+            when (st) {
+                1 -> { it.text = "LIVE..."; ui.styleButton(it, true, Theme.ACCENT) }
+                2 -> {
+                    val sec = (android.os.SystemClock.elapsedRealtime() - (rec?.startedAt ?: 0L)) / 1000
+                    it.text = "\u25A0 LIVE " + String.format(java.util.Locale.US, "%d:%02d", sec / 60, sec % 60)
+                    ui.styleButton(it, true, Theme.RED)
+                }
+                3 -> { it.text = "LIVE !"; ui.styleButton(it, true, Theme.ACCENT) }
+                else -> { it.text = "LIVE"; ui.styleButton(it, false) }
+            }
+        }
         scrBtn?.let {
             if (rec != null && rec.running) {
                 val s = (android.os.SystemClock.elapsedRealtime() - rec.startedAt) / 1000
@@ -332,6 +353,57 @@ class SpecialMode(private val a: MainActivity) {
         refresh()
     }
 
+    private fun toggleLive() {
+        val rec = ScreenRecService.rec
+        if (rec != null) {
+            if (rec.running && rec.liveStatus() != 0) rec.stopAndSave()
+            else a.ui.toast("Stop SCR first")
+            return
+        }
+        val ui = a.ui
+        val prefs = a.getSharedPreferences("special", Context.MODE_PRIVATE)
+        val col = LinearLayout(a)
+        col.orientation = LinearLayout.VERTICAL
+        col.setPadding(ui.dp(20), ui.dp(12), ui.dp(20), 0)
+        val urlBox = android.widget.EditText(a)
+        urlBox.setSingleLine(true)
+        urlBox.hint = "rtmp://..."
+        urlBox.setText(prefs.getString("live_url", "rtmp://a.rtmp.youtube.com/live2"))
+        val keyBox = android.widget.EditText(a)
+        keyBox.setSingleLine(true)
+        keyBox.hint = "KEY"
+        keyBox.inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
+        val presets = ui.row()
+        presets.addView(ui.button("YT") { urlBox.setText("rtmp://a.rtmp.youtube.com/live2") }, ui.w(1f, 2))
+        presets.addView(ui.button("FB") { urlBox.setText("rtmps://live-api-s.facebook.com:443/rtmp/") }, ui.w(1f, 2))
+        col.addView(presets)
+        col.addView(urlBox)
+        col.addView(keyBox)
+        android.app.AlertDialog.Builder(a)
+            .setTitle("LIVE")
+            .setView(col)
+            .setPositiveButton("START") { _, _ ->
+                val u = urlBox.text.toString().trim()
+                val k = keyBox.text.toString().trim()
+                if (u.isEmpty() || k.isEmpty()) {
+                    a.ui.toast("Server and key are needed")
+                } else {
+                    prefs.edit().putString("live_url", u).apply()       // only the address is kept; the key never is
+                    ScreenRecService.liveUrl = u
+                    ScreenRecService.liveKey = k
+                    askScreen()
+                }
+            }
+            .setNegativeButton("CANCEL", null)
+            .show()
+    }
+
+    @Suppress("DEPRECATION")
+    private fun askScreen() {
+        val mpm = a.getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
+        a.startActivityForResult(mpm.createScreenCaptureIntent(), REQ_SCREEN)
+    }
+
     @Suppress("DEPRECATION")
     private fun toggleRec() {
         val rec = ScreenRecService.rec
@@ -345,6 +417,8 @@ class SpecialMode(private val a: MainActivity) {
 
     fun onScreenResult(resultCode: Int, data: Intent?) {
         if (resultCode != Activity.RESULT_OK || data == null) {
+            ScreenRecService.liveUrl = null
+            ScreenRecService.liveKey = null
             a.ui.toast("Screen recording was not allowed")
             return
         }

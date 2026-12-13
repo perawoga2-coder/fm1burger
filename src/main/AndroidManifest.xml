@@ -3,6 +3,7 @@
 
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <!-- 4.20: the special mode: the front camera window, and the screen recording (a foreground service of type media projection) -->
+    <uses-permission android:name="android.permission.INTERNET" />   <!-- 4.29: LIVE (RTMP) -->
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
