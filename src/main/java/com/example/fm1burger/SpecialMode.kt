@@ -88,6 +88,7 @@ class SpecialMode(private val a: MainActivity) {
     private var reader: ImageReader? = null
     private var segmenter: com.google.mlkit.vision.segmentation.Segmenter? = null
     private var argb: IntArray? = null
+    private var composed: IntArray? = null
     private val wave = SolarWave()
     private var bgMode = 0                       // 4.33: the BG picture: 0 WAVE (live waves), 1 NEON (colour picture, neon flashes), 2 MONO (black and white picture)
     private var imgBtn: Button? = null
@@ -610,25 +611,53 @@ class SpecialMode(private val a: MainActivity) {
         up.getPixels(pix, 0, uw, 0, 0, uw, uh)
         val bg = background(uw, uh) ?: return up
         val buf = mask.buffer
-        buf.rewind()
-        val n = minOf(pix.size, mask.width * mask.height)
+        val mw = mask.width
+        val mh = mask.height
         val kl = keyLevel
         val li = if (kl == 6) 2 else maxOf(kl, 1) - 1      // 4.28: MIX cuts like level 3 (the chair stays out) ...
         val lo = keyLo[li]
         val span = keyHi[li] - lo
         val cap = if (kl == 6) 0.62f else 1f               // ... but the whole person is a little see-through, the room glows through evenly
-        for (i in 0 until n) {
-            val c = buf.float
-            val al = if (kl == 0) 1f else ((c - lo) / span).coerceIn(0f, 1f) * cap     // 1 = the person (KEY OFF: the whole picture)
-            val p0 = pix[i]
-            val b0 = bg[i]
-            val r = (((p0 shr 16) and 255) * al + ((b0 shr 16) and 255) * (1f - al)).toInt()
-            val g = (((p0 shr 8) and 255) * al + ((b0 shr 8) and 255) * (1f - al)).toInt()
-            val b = ((p0 and 255) * al + (b0 and 255) * (1f - al)).toInt()
-            pix[i] = (0xFF shl 24) or (r shl 16) or (g shl 8) or b
+        // 4.34: NEON is a room: the person stands in the middle of it (a little smaller), the work desk and keyboards in front
+        // of the lower body, the room behind. The other pictures keep the person at full size.
+        val room = bgMode == 1
+        val sc = if (room) 0.9f else 1f
+        val ox = uw * (1f - sc) / 2f
+        val oy = uh * (1f - sc)                            // (the bottom of the picture stays at the bottom of the room)
+        var res = composed
+        if (res == null || res.size != uw * uh) { res = IntArray(uw * uh); composed = res }
+        for (y in 0 until uh) {
+            val sy = ((y - oy) / sc).toInt()
+            val fa = if (room) ((y.toFloat() / uh - 0.70f) / 0.03f).coerceIn(0f, 1f) else 0f      // 1 = the desk is in front here
+            for (x in 0 until uw) {
+                val i = y * uw + x
+                val sx = ((x - ox) / sc).toInt()
+                val b0 = bg[i]
+                var r: Int
+                var g: Int
+                var b: Int
+                if (sx < 0 || sx >= uw || sy < 0 || sy >= uh || sx >= mw || sy >= mh) {
+                    r = (b0 shr 16) and 255
+                    g = (b0 shr 8) and 255
+                    b = b0 and 255
+                } else {
+                    val c = buf.getFloat((sy * mw + sx) * 4)
+                    val al = if (kl == 0) 1f else ((c - lo) / span).coerceIn(0f, 1f) * cap     // 1 = the person (KEY OFF: the whole picture)
+                    val p0 = pix[sy * uw + sx]
+                    r = (((p0 shr 16) and 255) * al + ((b0 shr 16) and 255) * (1f - al)).toInt()
+                    g = (((p0 shr 8) and 255) * al + ((b0 shr 8) and 255) * (1f - al)).toInt()
+                    b = ((p0 and 255) * al + (b0 and 255) * (1f - al)).toInt()
+                    if (fa > 0f) {
+                        r = (r * (1f - fa) + ((b0 shr 16) and 255) * fa).toInt()
+                        g = (g * (1f - fa) + ((b0 shr 8) and 255) * fa).toInt()
+                        b = (b * (1f - fa) + (b0 and 255) * fa).toInt()
+                    }
+                }
+                res[i] = (0xFF shl 24) or (r shl 16) or (g shl 8) or b
+            }
         }
         val out = Bitmap.createBitmap(uw, uh, Bitmap.Config.ARGB_8888)
-        out.setPixels(pix, 0, uw, 0, 0, uw, uh)
+        out.setPixels(res, 0, uw, 0, 0, uw, uh)
         return out
     }
 
