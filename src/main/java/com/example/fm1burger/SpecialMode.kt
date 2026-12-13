@@ -66,6 +66,10 @@ class SpecialMode(private val a: MainActivity) {
     private var micOn = false
     private var fxStyle = 0
     private var wantOpen = false
+    private var extraRot = 0                     // 4.23: ROT: the picture turned a quarter more each press
+    private var sizeStep = 2                     // 4.23: − / +: the width of the window (steps below)
+    private val widths = intArrayOf(104, 156, 208, 280, 360, 460)
+    private var boxView: View? = null
 
     private var camDev: CameraDevice? = null
     private var camSession: CameraCaptureSession? = null
@@ -168,7 +172,8 @@ class SpecialMode(private val a: MainActivity) {
         p.orientation = LinearLayout.VERTICAL
         p.background = ui.bg(Theme.alpha(Theme.BG, 235), 10, Theme.LINE, 1)
         p.setPadding(ui.dp(6), ui.dp(6), ui.dp(6), ui.dp(6))
-        p.addView(box, LinearLayout.LayoutParams(ui.dp(208), ui.dp(156)))
+        p.addView(box, LinearLayout.LayoutParams(ui.dp(widths[sizeStep]), ui.dp(widths[sizeStep] * 3 / 4)))
+        boxView = box
 
         val row = ui.row()
         micBtn = small("MIC") { toggleMic() }
@@ -178,6 +183,11 @@ class SpecialMode(private val a: MainActivity) {
         row.addView(fxBtn, ui.w(1f, 2))
         row.addView(scrBtn, ui.w(1f, 2))
         p.addView(row, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+        val row2 = ui.row()
+        row2.addView(small("ROT") { extraRot = (extraRot + 90) % 360; transform() }, ui.w(1f, 2))
+        row2.addView(small("\u2212") { resize(-1) }, ui.w(1f, 2))
+        row2.addView(small("+") { resize(1) }, ui.w(1f, 2))
+        p.addView(row2, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
 
         // drag the window by the picture
         var dx = 0f
@@ -208,6 +218,15 @@ class SpecialMode(private val a: MainActivity) {
         f.style = fxStyle
         fx = f
         refresh()
+    }
+
+    private fun resize(d: Int) {
+        sizeStep = (sizeStep + d).coerceIn(0, widths.size - 1)
+        val b = boxView ?: return
+        val lp = b.layoutParams
+        lp.width = a.ui.dp(widths[sizeStep])
+        lp.height = a.ui.dp(widths[sizeStep] * 3 / 4)
+        b.layoutParams = lp
     }
 
     private fun small(text: String, onClick: () -> Unit): Button {
@@ -395,7 +414,7 @@ class SpecialMode(private val a: MainActivity) {
         val vw = v.width.toFloat()
         val vh = v.height.toFloat()
         if (vw == 0f || vh == 0f) return
-        val res = (sensor - displayDeg() + 360) % 360       // the turn that makes the picture upright, then it is mirrored
+        val res = (sensor - displayDeg() + extraRot + 360) % 360       // the turn that makes the picture upright, then it is mirrored
         val cx = vw / 2f
         val cy = vh / 2f
         val m = Matrix()
