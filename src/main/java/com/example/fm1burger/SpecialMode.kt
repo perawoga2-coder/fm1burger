@@ -59,6 +59,7 @@ class SpecialMode(private val a: MainActivity) {
         const val REQ_CAM = 41
         const val REQ_MIC = 42
         const val REQ_SCREEN = 16
+        val BG_NAMES = arrayOf("WAVE", "NEON", "MONO")
     }
 
     var open = false
@@ -88,6 +89,10 @@ class SpecialMode(private val a: MainActivity) {
     private var segmenter: com.google.mlkit.vision.segmentation.Segmenter? = null
     private var argb: IntArray? = null
     private val wave = SolarWave()
+    private var bgMode = 0                       // 4.33: the BG picture: 0 WAVE (live waves), 1 NEON (colour picture, neon flashes), 2 MONO (black and white picture)
+    private var imgBtn: Button? = null
+    private val neonBg by lazy { NeonBg(a.resources, R.drawable.bg_neon, true) }
+    private val monoBg by lazy { NeonBg(a.resources, R.drawable.bg_mono, false) }
     private val lanePk = FloatArray(6)
     private val t0 = System.currentTimeMillis()
     @Volatile private var framePending = false
@@ -235,6 +240,13 @@ class SpecialMode(private val a: MainActivity) {
         row2.addView(keyBtn, ui.w(1f, 2))
         p.addView(row2, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
         val row3 = ui.row()
+        bgMode = a.getSharedPreferences("special", Context.MODE_PRIVATE).getInt("bg_mode", 0).coerceIn(0, 2)
+        imgBtn = small(BG_NAMES[bgMode]) {
+            bgMode = (bgMode + 1) % 3
+            a.getSharedPreferences("special", Context.MODE_PRIVATE).edit().putInt("bg_mode", bgMode).apply()
+            refresh()
+        }
+        row3.addView(imgBtn, ui.w(1f, 2))
         liveBtn = small("LIVE") { toggleLive() }
         row3.addView(liveBtn, ui.w(1f, 2))
         p.addView(row3, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
@@ -294,6 +306,10 @@ class SpecialMode(private val a: MainActivity) {
         val rec = ScreenRecService.rec
         micBtn?.let { ui.styleButton(it, micOn, Theme.GREEN) }
         bgBtn?.let { ui.styleButton(it, bgOn, Theme.GREEN) }
+        imgBtn?.let {
+            it.text = BG_NAMES[bgMode]
+            ui.styleButton(it, bgOn, Theme.GREEN)
+        }
         keyBtn?.let {
             it.text = if (keyLevel == 0) "KEY OFF" else if (keyLevel == 6) "KEY MIX" else "KEY $keyLevel"
             ui.styleButton(it, bgOn && keyLevel > 0, Theme.GREEN)
@@ -619,6 +635,16 @@ class SpecialMode(private val a: MainActivity) {
     /** 4.30: the BG is no picture: the Solar Frequency waves are drawn live and move with the music (SolarWave) */
     private fun background(w: Int, hh: Int): IntArray? {
         val e = a.engine
+        if (bgMode != 0) {
+            // 4.33: NEON: the neon colours flash with the beat and the drums (and a little with the master); MONO: the picture as it is
+            val beat = if (e.playing) (1f - e.beatPhase) * (1f - e.beatPhase) else 0f
+            val pulse = maxOf(0.12f, beat, minOf(1f, e.partPeak[0] * 3f), minOf(1f, e.masterPeak * 1.5f))
+            return try {
+                (if (bgMode == 1) neonBg else monoBg).frame(w, hh, pulse)
+            } catch (ex: Exception) {
+                null
+            }
+        }
         // 4.32: orbit 1 = the beat, 2 = drums, 3 = bass, 4 = synth, 5 = guitars + ambient + voice, 6 = the sampler tracks
         val pp = e.partPeak
         var smp = 0f
