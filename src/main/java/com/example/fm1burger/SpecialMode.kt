@@ -95,7 +95,7 @@ class SpecialMode(private val a: MainActivity) {
     private var bgMode = 0                       // 4.33: the BG picture: 0 WAVE (live waves), 1 NEON (colour picture, neon flashes), 2 MONO (black and white picture)
     private var imgBtn: Button? = null
     private val neonBg by lazy { NeonBg(a.resources, R.drawable.bg_neon, true) }
-    private val monoBg by lazy { NeonBg(a.resources, R.drawable.bg_mono, false) }
+    private val monoBg by lazy { NeonBg(a.resources, R.drawable.bg_mono, false, R.drawable.fg_mono_mask) }
     private val lanePk = FloatArray(6)
     private val t0 = System.currentTimeMillis()
     @Volatile private var framePending = false
@@ -665,14 +665,16 @@ class SpecialMode(private val a: MainActivity) {
                 }
             }
         }
-        // pass 3: the person over the picture; in the room, the desk over the person
+        // pass 3: the person over the picture; in front of the person: the room's desk (NEON) or the instruments of the foreground (MONO)
+        val fgm = if (bgMode == 2) monoBg.foreground(uw, uh) else null
         for (y in 0 until uh) {
             val sy = ((y - oy) / sc).toInt()
-            val fa = if (room) ((y.toFloat() / uh - 0.70f) / 0.03f).coerceIn(0f, 1f) else 0f      // 1 = the desk is in front here
+            val faRow = if (room) ((y.toFloat() / uh - 0.70f) / 0.03f).coerceIn(0f, 1f) else 0f      // 1 = the desk is in front here
             for (x in 0 until uw) {
                 val i = y * uw + x
                 val b0 = bg[i]
                 val al = ar[i]
+                val fa = if (fgm != null) (fgm[i] and 255) / 255f else faRow
                 val sx = ((x - ox) / sc).toInt()
                 val inside = !(sx < 0 || sx >= uw || sy < 0 || sy >= uh)
                 val p0 = if (inside && al > 0f) pix[sy * uw + sx] else b0

@@ -12,7 +12,7 @@ import android.graphics.Paint
  * neon = true: the neon colours of the picture (saturated, bright; cyan, blue, purple, magenta) flash with the beat,
  * with a soft halo around them. neon = false: the picture as it is (black and white: no flashing).
  */
-class NeonBg(private val res: Resources, private val resId: Int, private val neon: Boolean) {
+class NeonBg(private val res: Resources, private val resId: Int, private val neon: Boolean, private val fgResId: Int = 0) {
 
     private var w = 0
     private var h = 0
@@ -22,6 +22,9 @@ class NeonBg(private val res: Resources, private val resId: Int, private val neo
     private var haG: IntArray? = null
     private var haB: IntArray? = null
     private var out: IntArray? = null
+    private var fg: IntArray? = null            // 0..255: 255 where the furniture of the picture is in FRONT of the person
+    private var fgW = 0
+    private var fgH = 0
 
     private fun ensure(nw: Int, nh: Int): Boolean {
         if (base != null && w == nw && h == nh) return true
@@ -107,6 +110,27 @@ class NeonBg(private val res: Resources, private val resId: Int, private val neo
             }
         }
         return dst
+    }
+
+    /**
+     * 4.36: the "in front" layer of the picture (drawn by the owner on the picture: the line along the tops of the
+     * instruments in the foreground), filled to nw x nh like the picture. 255 = in front of the person. Null: there is none.
+     */
+    fun foreground(nw: Int, nh: Int): IntArray? {
+        if (fgResId == 0) return null
+        val c = fg
+        if (c != null && fgW == nw && fgH == nh) return c
+        val src = BitmapFactory.decodeResource(res, fgResId) ?: return null
+        val sc = Bitmap.createScaledBitmap(src, nw, nh, true)
+        val px = IntArray(nw * nh)
+        sc.getPixels(px, 0, nw, 0, 0, nw, nh)
+        for (i in px.indices) px[i] = px[i] and 255
+        if (sc !== src) sc.recycle()
+        src.recycle()
+        fg = px
+        fgW = nw
+        fgH = nh
+        return px
     }
 
     /** one frame; pulse 0..1 is how strongly the neon flashes now (it does not matter for the black and white picture) */
