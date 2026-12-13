@@ -166,6 +166,24 @@ object LaneClear {
         }
         return true
     }
+
+    /**
+     * 4.10 C: a fresh start. The lane's steps off (as [lane]), its sound taken out of the Sampler track / drum pad,
+     * mute off, and the lane itself becomes Empty: tap its number and pick what goes there. The library, the
+     * recordings in Q1-Q6, and the instruments' own pages are not touched. False: nothing to clear (Empty, Song rec).
+     */
+    fun fresh(e: Engine, lanes: LaneSetup, i: Int): Boolean {
+        val t = lanes.type[i]
+        val k = lanes.idx[i]
+        if (!lane(e, lanes, i)) return false
+        when (t) {
+            Inst.SAMPLE -> { e.setSample(k, "", null); e.tracks[k].freshSound(); e.tracks[k].mute = false }
+            Inst.DRUM -> { e.setPad(k, "", null); e.pads[k].mute = false }
+        }
+        lanes.type[i] = Inst.EMPTY
+        lanes.idx[i] = 0
+        return true
+    }
 }
 
 /**
@@ -493,13 +511,13 @@ class HomeScreen(private val a: MainActivity) : Screen {
         refresh()
     }
 
-    fun clearLane(i: Int): Boolean = LaneClear.lane(e, lanes, i)
+    fun clearLane(i: Int): Boolean = LaneClear.fresh(e, lanes, i)
 
     private fun confirmClear(i: Int) {
         if (lanes.type[i] == Inst.EMPTY || lanes.type[i] == Inst.SONG || lanes.type[i] == Inst.VOICE) return
         android.app.AlertDialog.Builder(a)
             .setTitle("Clear lane ${i + 1}?")
-            .setMessage("${lanes.label(i)}: every step off. The sound and its settings stay.")
+            .setMessage("${lanes.label(i)}: steps off, sound out, lane Empty. Tap its number to pick again.")
             .setPositiveButton("Clear") { _, _ ->
                 clearLane(i)
                 refresh()
@@ -513,7 +531,7 @@ class HomeScreen(private val a: MainActivity) : Screen {
     fun confirmClearAll() {
         android.app.AlertDialog.Builder(a)
             .setTitle("Clear all lanes?")
-            .setMessage("Every lane's steps off. The lanes, their sounds and settings stay. " +
+            .setMessage("Every lane: steps off, sound out, lane Empty. Tap a number to pick again. " +
                 "The library and the recordings in Q1–Q6 are not touched.")
             .setPositiveButton("Clear all") { _, _ ->
                 for (i in 0 until LaneSetup.N) clearLane(i)

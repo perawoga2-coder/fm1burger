@@ -422,26 +422,33 @@ fun main(args: Array<String>) {
         val bassSteps = bassTrack.steps.map { it.on to it.pitch }
         check(kick.on.any { it } && bassSteps.any { it.first }, "3.83: before C, the vacuumed kick and bass have steps")
 
-        check(LaneClear.lane(ce, cl, 0), "3.83 C: lane 1 (a Drum lane) is cleared")
-        check(kick.on.none { it } && kick.name == "Rock Kick.wav" && kick.data != null,
-            "3.83 C: lane 1's steps off, its sound stays (${kick.name})")
+        check(LaneClear.fresh(ce, cl, 0), "4.10 C: lane 1 (a Drum lane) is cleared")
+        check(kick.on.none { it } && kick.name == "" && kick.data == null && cl.type[0] == Inst.EMPTY,
+            "4.10 C: lane 1's steps off, its sound out, the lane is Empty (${kick.name})")
         check(ce.pads[cl.idx[1]].on.contentEquals(snare) && bassTrack.steps.map { it.on to it.pitch } == bassSteps &&
-            ce.pads[myPad].on[3] && ce.bass.on[0], "3.83 C: the other lanes are not touched")
-        check(LaneClear.lane(ce, cl, 3) && bassTrack.steps.none { it.on } && bassTrack.sampleName == "Sub Bass C3.wav" &&
-            bassTrack.pitch == 14, "3.83 C: a Sampler lane: steps off, its sound and PITCH stay")
+            ce.pads[myPad].on[3] && ce.bass.on[0] && cl.type[1] == types[1], "4.10 C: the other lanes are not touched")
+        check(LaneClear.fresh(ce, cl, 3) && bassTrack.steps.none { it.on } && bassTrack.sampleName == "" &&
+            bassTrack.data == null && bassTrack.pitch == 0 && cl.type[3] == Inst.EMPTY,
+            "4.10 C: a Sampler lane: steps off, sound and PITCH reset, lane Empty")
         val songLane = (0 until LaneSetup.N).first { cl.type[it] == Inst.SONG }
-        check(!LaneClear.lane(ce, cl, songLane) && ce.bank.parts[0].used, "3.83 C: Song rec has no C, Q1 stays")
+        check(!LaneClear.fresh(ce, cl, songLane) && ce.bank.parts[0].used && cl.type[songLane] == Inst.SONG,
+            "4.10 C: Song rec has no C, Q1 stays")
+        check(!LaneClear.fresh(ce, cl, 0), "4.10 C: an Empty lane has nothing to clear")
+        // tapping the number of an Empty lane gives the Sampler first (the new start)
+        cl.cycle(0)
+        check(cl.type[0] == Inst.SAMPLE, "4.10 C: tap the number of a cleared lane: Sampler is the first choice")
 
-        for (i in 0 until LaneSetup.N) LaneClear.lane(ce, cl, i)
+        for (i in 0 until LaneSetup.N) LaneClear.fresh(ce, cl, i)
         check(ce.tracks.all { t -> t.steps.none { it.on } } && ce.pads.all { q -> q.on.none { it } } && ce.bass.on.none { it } &&
             ce.analogSeq.grid.all { it == 0 } && ce.ambient.steps.none { it } &&
             ce.rhythmGtr.art.all { it == MetalGuitar.OFF } && ce.riffGtr.art.all { it == MetalGuitar.OFF },
-            "3.83 C ALL: every lane's steps off (sampler, drums, bass, synth, ambient, guitars)")
-        check(cl.type.contentEquals(types) && cl.idx.contentEquals(idxs), "3.83 C ALL: the lanes stay as they were")
-        check(ce.pads[myPad].name == "Mine.wav" && ce.pads[myPad].mute && kick.name == "Rock Kick.wav" &&
-            ce.tracks[cl.idx[7]].sampleName == "FM-1 Loop.wav" && ce.bank.parts[0].used,
-            "3.83 C ALL: sounds, mute and Q1 stay")
-        check(inUse(ce, cl) == 1, "3.83 C ALL: only the looping track still plays (its LOOP is a setting, not a step)")
+            "4.10 C ALL: every lane's steps off (sampler, drums, bass, synth, ambient, guitars)")
+        check((0 until LaneSetup.N).all { cl.type[it] == Inst.EMPTY || cl.type[it] == Inst.SONG },
+            "4.10 C ALL: every lane is Empty (the Song rec lane stays)")
+        check(ce.pads[myPad].name == "" && !ce.pads[myPad].mute && ce.pads.all { it.data == null } &&
+            ce.tracks.all { it.data == null && !it.loop } && ce.bank.parts[0].used,
+            "4.10 C ALL: sounds and mute out, Q1 stays")
+        check(inUse(ce, cl) == 0, "4.10 C ALL: nothing plays any more (the looping track is out too)")
     }
 
     println(if (bad == 0) "ALL OK" else "$bad FAILED")
