@@ -515,6 +515,7 @@ class SpecialMode(private val a: MainActivity) {
                     opening = false
                     d.close()
                     camDev = null
+                    bgFail("CAMERA", RuntimeException("error $e"))
                 }
             }, hd)
         } catch (e: Exception) {
@@ -552,9 +553,13 @@ class SpecialMode(private val a: MainActivity) {
                     h.post { transform() }
                 }
 
-                override fun onConfigureFailed(s: CameraCaptureSession) {}
+                override fun onConfigureFailed(s: CameraCaptureSession) {
+                    bgFail("SESSION", RuntimeException("configure failed"))
+                }
             }, camHandler)
-        } catch (e: Exception) { }
+        } catch (e: Exception) {
+            bgFail("SESSION", e)
+        }
     }
 
     private fun closeCamera() {
@@ -579,6 +584,18 @@ class SpecialMode(private val a: MainActivity) {
     }
 
     // ---------------- BG: the person stays, the room is replaced ----------------
+    private var lastErrMs = 0L
+
+    /** 4.51: a BG that fails used to fail silently (the button lit, nothing came). Now the reason is shown, at most every 4 s. */
+    private fun bgFail(where: String, e: Throwable) {
+        val now = System.currentTimeMillis()
+        if (now - lastErrMs < 4000L) return
+        lastErrMs = now
+        val c = e.cause ?: e
+        val msg = "BG " + where + ": " + c.javaClass.simpleName + (c.message?.let { " " + it.take(70) } ?: "")
+        h.post { a.ui.toast(msg) }
+    }
+
     private fun onFrame(rd: ImageReader) {
         val img = rd.acquireLatestImage() ?: return
         if (framePending) { img.close(); return }
@@ -586,7 +603,8 @@ class SpecialMode(private val a: MainActivity) {
             framePending = true
             val out = compose(img)
             if (out != null) h.post { bgView?.setImageBitmap(out) }
-        } catch (e: Exception) {
+        } catch (e: Throwable) {
+            bgFail("FRAME", e)
         } finally {
             try { img.close() } catch (e: Exception) { }
             framePending = false
@@ -602,7 +620,7 @@ class SpecialMode(private val a: MainActivity) {
         val src = Bitmap.createBitmap(px, w, hh, Bitmap.Config.ARGB_8888)
         val m = Matrix()
         m.postRotate(((sensor - displayDeg() + extraRot + 360) % 360).toFloat())
-        m.postScale(-1f, 1f)
+        // 4.51: not mirrored: the picture is as the viewers see it
         val up = Bitmap.createBitmap(src, 0, 0, w, hh, m, true)
         val uw = up.width
         val uh = up.height
@@ -708,6 +726,7 @@ class SpecialMode(private val a: MainActivity) {
             return try {
                 (if (bgMode == 1) neonBg else monoBg).frame(w, hh, pulse)
             } catch (ex: Exception) {
+                bgFail("PICTURE", ex)
                 null
             }
         }
@@ -724,6 +743,7 @@ class SpecialMode(private val a: MainActivity) {
         return try {
             wave.render(w, hh, e.masterPeak, lanePk, System.currentTimeMillis() - t0)
         } catch (ex: Exception) {
+            bgFail("WAVE", ex)
             null
         }
     }
@@ -748,7 +768,7 @@ class SpecialMode(private val a: MainActivity) {
         }
     }
 
-    /** Turns the picture upright and mirrors it (a selfie view), filling the window. */
+    /** Turns the picture upright (not mirrored: as it is), filling the window. */
     private fun transform() {
         if (bgOn) return
         val v = tv ?: return
@@ -756,7 +776,7 @@ class SpecialMode(private val a: MainActivity) {
         val vw = v.width.toFloat()
         val vh = v.height.toFloat()
         if (vw == 0f || vh == 0f) return
-        val res = (sensor - displayDeg() + extraRot + 360) % 360       // the turn that makes the picture upright, then it is mirrored
+        val res = (sensor - displayDeg() + extraRot + 360) % 360       // the turn that makes the picture upright
         val cx = vw / 2f
         val cy = vh / 2f
         val m = Matrix()
@@ -765,8 +785,7 @@ class SpecialMode(private val a: MainActivity) {
         val ex = if (res == 90 || res == 270) sz.height.toFloat() else sz.width.toFloat()
         val ey = if (res == 90 || res == 270) sz.width.toFloat() else sz.height.toFloat()
         val s = maxOf(vw / ex, vh / ey)
-        m.postScale(s, s, cx, cy)
-        m.postScale(-1f, 1f, cx, cy)
+        m.postScale(s, s, cx, cy)                                   // 4.51: not mirrored (it was, as a selfie view, until 4.50)
         v.setTransform(m)
     }
 }
