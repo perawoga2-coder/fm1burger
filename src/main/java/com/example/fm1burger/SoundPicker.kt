@@ -72,6 +72,9 @@ class SoundPicker(private val a: MainActivity, private val lane: Int) {
         box(SoundIcons.SYNTHS)
         box(SoundIcons.KITS)
         box(SoundIcons.PIANO)
+        tree.firstOrNull { it.title == "Bass Pack" && !it.user }?.let { b ->        // 4.41: the Bass Pack too
+            groups.add(Group(b.title, SoundIcons.BOX, { n -> b.has(n) }))
+        }
         cat(SoundIcons.FM)
         cat(SoundIcons.LOOPS)
         cat(SoundIcons.VOICE)
@@ -122,12 +125,12 @@ class SoundPicker(private val a: MainActivity, private val lane: Int) {
         pickedText.maxLines = 1
         pickedText.ellipsize = TextUtils.TruncateAt.END
         foot.addView(pickedText, ui.w(1f, 3))
-        putBtn = ui.button("✓ Put on lane ${lane + 1}") { putOnLane() }
+        putBtn = ui.button("✓ Put on track ${lane + 1}") { putOnLane() }
         foot.addView(putBtn, ui.w(0f, 3))
         root.addView(foot, ui.fullWidth(6))
 
         val d = AlertDialog.Builder(a)
-            .setTitle("LANE ${lane + 1}  ·  ${lanes.label(lane)}  ·  SOUND")
+            .setTitle("TRACK ${lane + 1}  ·  ${lanes.label(lane)}  ·  SOUND")
             .setView(root)
             .setNegativeButton("Close", null)
             .create()
@@ -147,7 +150,7 @@ class SoundPicker(private val a: MainActivity, private val lane: Int) {
         search.visibility = View.GONE
         chipScroll.visibility = View.GONE
         val now = nowName().removeSuffix(".wav")
-        head.text = (if (now.isEmpty()) "This lane is empty." else "On this lane now: $now.") +
+        head.text = (if (now.isEmpty()) "This track is empty." else "On this track now: $now.") +
             " Tap a group, then a name to hear it."
         listBox.removeAllViews()
         rowOf.clear()
@@ -307,7 +310,7 @@ class SoundPicker(private val a: MainActivity, private val lane: Int) {
         else if (t == Inst.SAMPLE) a.assignTrack(k, f, fresh = true)
         else return
         put = true
-        ui.toast("Lane ${lane + 1} (${lanes.label(lane)}): ${f.nameWithoutExtension}")
+        ui.toast("Track ${lane + 1} (${lanes.label(lane)}): ${f.nameWithoutExtension}")
         dlg?.dismiss()
         a.refreshCurrent()
     }

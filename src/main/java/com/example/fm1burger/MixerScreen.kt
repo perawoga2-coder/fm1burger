@@ -151,7 +151,7 @@ class MixerScreen(private val a: MainActivity) : Screen {
         val row = ui.row()
         for (i in 0 until Cfg.TRACKS) {
             val col = ui.panel()
-            col.addView(ui.text("Track ${i + 1}", 13f, Theme.TRACK_COLORS[i], true))
+            col.addView(ui.text("Sam Track ${i + 1}", 13f, Theme.TRACK_COLORS[i], true))
             val f = FaderView(a)
             f.color = Theme.TRACK_COLORS[i]
             f.onChange = { v -> e.tracks[i].volume = v }

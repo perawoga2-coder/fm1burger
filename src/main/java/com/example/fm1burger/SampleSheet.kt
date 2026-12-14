@@ -114,7 +114,7 @@ class SampleSheet(private val a: MainActivity) {
 
     private fun play() {
         val t = e.tracks[trk]
-        if (t.data == null) { ui.toast("Track ${trk + 1} is empty. REC to record one."); return }
+        if (t.data == null) { ui.toast("Sam Track ${trk + 1} is empty. REC to record one."); return }
         e.audition(trk)
     }
 

@@ -125,7 +125,7 @@ object EditBake {
         e.setSample(i, f.name, x)
         t.start = 0f; t.end = 1f; t.reverse = false; t.pitch = 0; t.boostDb = 0f; t.micro = 0; t.robot = 0f
         for (k in 0 until FxChain.N) t.fx.on[k] = false
-        a.ui.toast("Track ${i + 1}: the edits are in a new sound, ${f.nameWithoutExtension}")
+        a.ui.toast("Sam Track ${i + 1}: the edits are in a new sound, ${f.nameWithoutExtension}")
         return true
     }
 }

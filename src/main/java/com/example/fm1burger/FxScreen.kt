@@ -21,7 +21,7 @@ class FxScreen(private val a: MainActivity) : Screen {
         content.addView(ui.title("Effects chain"))
         val tr = ui.row()
         for (i in 0 until Cfg.TRACKS) {
-            val b = ui.button("Track ${i + 1}") { a.selectTrack(i) }
+            val b = ui.button("Sam Track ${i + 1}") { a.selectTrack(i) }
             trackBtns.add(b)
             tr.addView(b, ui.w(1f, 3))
         }

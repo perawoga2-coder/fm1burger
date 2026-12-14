@@ -465,7 +465,7 @@ class MainActivity : Activity() {
         // ---- tab bar: pills, the open page is filled ----
         val tabRow = ui.row()
         tabRow.setPadding(ui.dp(8), ui.dp(6), ui.dp(8), ui.dp(6))
-        val names = listOf("Sampling", "Steps", "Mixer", "Maker Bank", "Edit", "FX", "Drum steps", "Analog synth", "Voice", "Song", "Lanes", "New Ambient", "Guitars", "Bassline", "Setup", "Automation", "MPC")
+        val names = listOf("Sampling", "Steps", "Mixer", "Maker Bank", "Edit", "FX", "Drum steps", "Analog synth", "Voice", "Song", "Tracks", "New Ambient", "Guitars", "Bassline", "Setup", "Automation", "MPC")
         val btns = ArrayList<Button>()
         names.forEachIndexed { i, n ->
             val b = ui.button(n) { hint(n.uppercase()); showTab(i) }
@@ -534,7 +534,7 @@ class MainActivity : Activity() {
         val hxTitle = ui.text("Home  ·  Burger Studio v$ver", 12f, Theme.TEXT, true)
         hxTitle.maxLines = 1
         hxTitle.ellipsize = android.text.TextUtils.TruncateAt.END
-        val hxHint = ui.text("Number: instrument · Icon: its page · Cell: step · Hold cell: note · Hold lane: hear · M: mute", 10f, Theme.DIM)
+        val hxHint = ui.text("Number: instrument · Icon: its page · Cell: step · Hold cell: note · Hold track: hear · M: mute", 10f, Theme.DIM)
         hxHint.maxLines = 1
         hxHint.ellipsize = android.text.TextUtils.TruncateAt.END
         hxText.addView(hxTitle)
@@ -549,7 +549,7 @@ class MainActivity : Activity() {
         // 3.56: the FM-1's whole song (STACK) onto lanes 1 to 8
         hx.addView(ui.button("VACUUM FM-1") { hint("VACUUM FM-1"); Vacuum(this).start() },
             LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, ui.dp(40)).also { it.marginStart = ui.dp(8) })
-        hx.addView(ui.button("Reset lanes") {
+        hx.addView(ui.button("Reset tracks") {
             hint("RESET LANES")
             lanes.reset()
             homeScreen.refresh()
@@ -846,7 +846,7 @@ class MainActivity : Activity() {
     fun newPage() {
         android.app.AlertDialog.Builder(this)
             .setTitle("New page?")
-            .setMessage("Every lane empty: steps off, sounds out. RESUME brings this work back. The library and Q1–Q6 are not touched.")
+            .setMessage("Every track empty: steps off, sounds out. RESUME brings this work back. The library and Q1–Q6 are not touched.")
             .setPositiveButton("New") { _, _ ->
                 if (!LaneClear.isBlank(engine)) {
                     saveAll()
@@ -2139,7 +2139,7 @@ class MainActivity : Activity() {
                         } else {
                             AlertDialog.Builder(this)
                                 .setTitle(title)
-                                .setItems(Array(ts.size) { "Track ${ts[it] + 1}: " + engine.tracks[ts[it]].sampleName.removeSuffix(".wav") }) { _, k ->
+                                .setItems(Array(ts.size) { "Sam Track ${ts[it] + 1}: " + engine.tracks[ts[it]].sampleName.removeSuffix(".wav") }) { _, k ->
                                     cb(store.file(engine.tracks[ts[k]].sampleName))
                                 }
                                 .show()

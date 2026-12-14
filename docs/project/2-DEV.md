@@ -2,6 +2,12 @@
 > แฟ้มที่อ่านบ่อยที่สุด อัปเดตท้ายทุกรอบงาน ของที่เสร็จ+เจ้าของลองแล้ว → เสนอย้ายไป 1-CORE (รอ "โอเค")
 
 ## รุ่นล่าสุด
+- 4.41-pro (versionCode 163): เจ้าของสั่ง "เรียก track ไม่ใช่ lane (Home: Track 1-19), หน้าแซมใช้ Sam Track 1-5, BANK ส่งไปได้ทั้ง 19 track"
+  - คำที่เจ้าของเห็น: Home/ตัวเลือกเสียง/เคลียร์/toast: lane -> track; LaneSetup.label ของแทร็กแซมเปิล = "Sam Track N"; หน้าแซม/Steps/FX/Mixer/ปุ่ม bank: "Track N" -> "Sam Track N"; ปุ่ม Reset lanes -> Reset tracks; ชื่อหน้า Home "Lanes" -> "Tracks"; Maker Bank: "→ Home track" (19 track), "→ Sam Track" (1-5)
+  - ยังไม่เปลี่ยนคำ lane ใน Vacuum / TakeAll / Automation / Song / ข้อความของ Burger VACUUM (ไม่ได้สั่ง; ถ้าต้องการบอกได้)
+  - → Home track: แสดงครบ 19 track; Sam Track/Drum ใส่เสียงเลย; Track ว่าง (Empty) กลายเป็น Sam Track ที่ยังว่าง แล้วใส่เสียง (ไม่มีว่าง = toast); ชนิดอื่น (bass, synth ฯลฯ) = toast บอกว่าเล่นอะไร
+  - SoundPicker (ตัวเลือกเสียงจากไอคอน track): เพิ่มกลุ่ม Bass Pack
+  - ยังไม่ได้ลองบนแท็บเล็ต ไม่ได้เช็กลายเซ็น APK
 - 4.40-pro (versionCode 162): เจ้าของหา Maker Bank ไม่เจอ สั่ง "เพิ่มแบงก์ในหน้าแรกด้วย": ปุ่ม BANK ในแถบ Home (ก่อน FM MONITOR) กดแล้ว showTab(TAB_LIBRARY) เข้า Maker Bank ตรงๆ; ยังไม่ได้ลองบนแท็บเล็ต ไม่ได้เช็กลายเซ็น APK
 - 4.39-pro (versionCode 161): เจ้าของสั่ง "เอาเสียงเบสที่ทำไว้ (15 ที่ล็อก + ฮาร์ดเทคโนที่ทำเพิ่ม) ไปใส่ใน Maker Bank"
   - assets/bank/BP NN ชื่อ.flac 21 ไฟล์ (เบอร์ตามที่เจ้าของเลือกฟัง: 04, 06-11, 13-20, 22-27; ไม่ใส่ 1,2,3,5,12,21), mono 44.1k, ~2.6 MB; ทุกไฟล์เป็นริฟฟ์/ตัวอย่างยาว 3-9 วินาที ไม่ใช่โน้ตเดียว (ไม่มีโน้ตต่อท้ายชื่อ)

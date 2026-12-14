@@ -103,7 +103,7 @@ class SamplingScreen(private val a: MainActivity) : Screen {
             b.typeface = Ui.BOLD
             b.setOnLongClickListener {
                 e.tracks[i].mute = !e.tracks[i].mute
-                ui.toast("Track ${i + 1}: " + if (e.tracks[i].mute) "muted" else "on")
+                ui.toast("Sam Track ${i + 1}: " + if (e.tracks[i].mute) "muted" else "on")
                 refresh()
                 true
             }
@@ -401,7 +401,7 @@ class SamplingScreen(private val a: MainActivity) : Screen {
     }
 
     private fun play() {
-        if (t().data == null) ui.toast("Track ${a.sel + 1} is empty: record or load a sound") else e.audition(a.sel)
+        if (t().data == null) ui.toast("Sam Track ${a.sel + 1} is empty: record or load a sound") else e.audition(a.sel)
     }
 
     /**
@@ -474,7 +474,7 @@ class SamplingScreen(private val a: MainActivity) : Screen {
                     if (loopIt) tt.loop = true                  // (bars: a loop that fits the pattern)
                     a.assignTrack(ti, f)
                     a.libraryScreen.refresh()
-                    ui.toast("Track ${ti + 1}: ${f.nameWithoutExtension} (also in the Maker Bank)")
+                    ui.toast("Sam Track ${ti + 1}: ${f.nameWithoutExtension} (also in the Maker Bank)")
                 }
             }
         }.start()
@@ -490,7 +490,7 @@ class SamplingScreen(private val a: MainActivity) : Screen {
     /** Louder: the part kept, up to full level (the track's boost, 0 .. +12 dB). */
     private fun louder() {
         val tt = t()
-        val d = tt.data ?: return ui.toast("Track ${a.sel + 1} is empty")
+        val d = tt.data ?: return ui.toast("Sam Track ${a.sel + 1} is empty")
         val i0 = (tt.start * d.size).toInt().coerceIn(0, d.size - 1)
         val i1 = (tt.end * d.size).toInt().coerceIn(i0 + 1, d.size)
         var pk = 0f
@@ -530,7 +530,7 @@ class SamplingScreen(private val a: MainActivity) : Screen {
     }
 
     private fun toMpc() {
-        if (t().data == null) return ui.toast("Track ${a.sel + 1} is empty")
+        if (t().data == null) return ui.toast("Sam Track ${a.sel + 1} is empty")
         val names = Array(Cfg.PADS) { q -> "Pad ${Cfg.padName(q)}   " + e.pads[q].name.removeSuffix(".wav").ifEmpty { "(empty)" } }
         val bake = this.bake
         AlertDialog.Builder(a)
@@ -558,7 +558,7 @@ class SamplingScreen(private val a: MainActivity) : Screen {
     /** 3.41: one Send to… for the MPC pads and the FM-1, with or without the effects (remembered);
      *  3.53: and the Maker Bank (only the part kept, as a new sound); the effects box under the buttons */
     private fun sendTo() {
-        if (t().data == null) return ui.toast("Track ${a.sel + 1} is empty")
+        if (t().data == null) return ui.toast("Sam Track ${a.sel + 1} is empty")
         val box = ui.col()
         box.setPadding(ui.dp(20), ui.dp(8), ui.dp(20), ui.dp(4))
         var dlg: AlertDialog? = null
@@ -614,7 +614,7 @@ class SamplingScreen(private val a: MainActivity) : Screen {
     }
 
     private fun toFm1() {
-        val d = render(bake) ?: return ui.toast("Track ${a.sel + 1} is empty")
+        val d = render(bake) ?: return ui.toast("Sam Track ${a.sel + 1} is empty")
         a.sendToFm1(baseName(), d)
     }
 
@@ -644,7 +644,7 @@ class SamplingScreen(private val a: MainActivity) : Screen {
         }
         val tt = t()
         val c = col()
-        nameText.text = "Track ${sel + 1} · " + tt.sampleName.removeSuffix(".wav").ifEmpty { "empty" }
+        nameText.text = "Sam Track ${sel + 1} · " + tt.sampleName.removeSuffix(".wav").ifEmpty { "empty" }
         nameText.setTextColor(c)
         val d = tt.data
         infoText.text = if (d == null) "Press REC, or Load… a sound from anywhere." else String.format(

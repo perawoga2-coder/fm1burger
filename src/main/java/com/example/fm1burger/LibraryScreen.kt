@@ -115,9 +115,9 @@ class LibraryScreen(private val a: MainActivity) : Screen {
         r1.setPadding(ui.dp(8), 0, ui.dp(8), ui.dp(4))
         // the widths follow the labels, so that all seven fit a narrow phone
         fn(r1, "▶", Theme.GREEN, 1f) { preview(it) }
-        fn(r1, "→ Home lane", Theme.ACCENT, 3f) { homeDialog(it) }
+        fn(r1, "→ Home track", Theme.ACCENT, 3f) { homeDialog(it) }
         fn(r1, "→ Kit", Theme.ACCENT, 1.6f) { kitDialog(it) }
-        fn(r1, "→ Track", Theme.ACCENT, 2f) { chooseTrack(it) }
+        fn(r1, "→ Sam Track", Theme.ACCENT, 2.4f) { chooseTrack(it) }
         fn(r1, "Edit", Theme.BLUE, 1.4f) { a.openEdit(it) }
         fn(r1, "⋯", Theme.PURPLE, 1f) { moreMenu(it) }
         val close = ui.button("✕") { unpick() }
@@ -344,8 +344,8 @@ class LibraryScreen(private val a: MainActivity) : Screen {
 
     private fun chooseTrack(f: File) {
         AlertDialog.Builder(a)
-            .setTitle("Load into which track?")
-            .setItems(Array(Cfg.TRACKS) { "Track ${it + 1}" }) { _, which -> a.assignTrack(which, f, fresh = true) }
+            .setTitle("Load into which Sam Track?")
+            .setItems(Array(Cfg.TRACKS) { "Sam Track ${it + 1}" }) { _, which -> a.assignTrack(which, f, fresh = true) }
             .show()
     }
 
@@ -449,22 +449,39 @@ class LibraryScreen(private val a: MainActivity) : Screen {
             .setNegativeButton("Cancel", null).show()
     }
 
-    /** → Home lane: straight onto a Home lane that plays sounds (a sampler track, or a drum pad) */
+    /**
+     * 4.41 → Home track: the 19 tracks of Home, in a list. A Sam Track or Drum track takes the sound; an Empty track
+     * becomes a Sam Track (a free one) and takes it; any other instrument says what it plays.
+     */
     private fun homeDialog(f: File) {
         val l = a.lanes
-        val lanes = (0 until LaneSetup.N).filter { l.type[it] == Inst.SAMPLE || l.type[it] == Inst.DRUM }
-        if (lanes.isEmpty()) { ui.toast("No Sampler or Drum lane on Home. Tap a lane number on Home to choose one."); return }
-        val items = lanes.map { i ->
+        val items = (0 until LaneSetup.N).map { i ->
             val k = l.idx[i]
-            val now = if (l.type[i] == Inst.DRUM) a.engine.pads[k].name else a.engine.tracks[k].sampleName
-            "${i + 1}.  ${l.label(i)}   " + now.removeSuffix(".wav").ifEmpty { "(empty)" }
+            val now = when (l.type[i]) {
+                Inst.DRUM -> a.engine.pads[k].name.removeSuffix(".wav").ifEmpty { "(empty)" }
+                Inst.SAMPLE -> a.engine.tracks[k].sampleName.removeSuffix(".wav").ifEmpty { "(empty)" }
+                Inst.EMPTY -> "(empty)"
+                else -> "(no sound)"
+            }
+            "Track ${i + 1}.  ${if (l.type[i] == Inst.EMPTY) "Empty" else l.label(i)}   $now"
         }.toTypedArray()
-        AlertDialog.Builder(a).setTitle("Put ${f.nameWithoutExtension} on which Home lane?")
-            .setItems(items) { _, w ->
-                val i = lanes[w]
+        AlertDialog.Builder(a).setTitle("Put ${f.nameWithoutExtension} on which Track?")
+            .setItems(items) { _, i ->
                 val k = l.idx[i]
-                if (l.type[i] == Inst.DRUM) a.assignPad(k, f) else a.assignTrack(k, f, fresh = true)
-                ui.toast("Lane ${i + 1} (${l.label(i)}): ${f.nameWithoutExtension}")
+                when (l.type[i]) {
+                    Inst.DRUM -> a.assignPad(k, f)
+                    Inst.SAMPLE -> a.assignTrack(k, f, fresh = true)
+                    Inst.EMPTY -> {
+                        val free = (0 until Cfg.TRACKS).firstOrNull { s -> (0 until LaneSetup.N).none { l.type[it] == Inst.SAMPLE && l.idx[it] == s } }
+                        if (free == null) { ui.toast("No Sam Track is free. Clear one, or pick another Track."); return@setItems }
+                        l.type[i] = Inst.SAMPLE
+                        l.idx[i] = free
+                        a.assignTrack(free, f, fresh = true)
+                        a.homeScreen.refresh()
+                    }
+                    else -> { ui.toast("Track ${i + 1} plays ${l.label(i)}, not sounds. Clear it (C) or tap its number on Home."); return@setItems }
+                }
+                ui.toast("Track ${i + 1} (${l.label(i)}): ${f.nameWithoutExtension}")
             }.show()
     }
 

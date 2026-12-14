@@ -103,6 +103,7 @@ class LaneSetup {
     fun label(lane: Int): String {
         val t = type[lane]
         return if (t == Inst.DRUM) "Drum ${Cfg.padName(idx[lane])}"
+        else if (t == Inst.SAMPLE) "Sam Track ${idx[lane] + 1}"
         else if (Inst.slots(t) > 1) "${Inst.NAMES[t]} ${idx[lane] + 1}" else Inst.NAMES[t]
     }
 
@@ -279,7 +280,7 @@ class HomeScreen(private val a: MainActivity) : Screen {
             LaneView.noteMode = !LaneView.noteMode
             if (LaneView.noteMode) LaneView.tie = false
             paintBars()
-            if (LaneView.noteMode) ui.toast("N: tap a lane to open its notes")
+            if (LaneView.noteMode) ui.toast("N: tap a track to open its notes")
         }
         noteBtn.textSize = 13f
         noteBtn.minHeight = 0
@@ -388,7 +389,7 @@ class HomeScreen(private val a: MainActivity) : Screen {
         num.setOnClickListener {
             lanes.cycle(i)
             paintLane(i)
-            ui.toast("Lane ${i + 1}: ${lanes.label(i)}")
+            ui.toast("Track ${i + 1}: ${lanes.label(i)}")
         }
         row.addView(num, LinearLayout.LayoutParams(ui.dp(40), ui.dp(48)).also { it.marginEnd = ui.dp(5) })
 
@@ -415,7 +416,7 @@ class HomeScreen(private val a: MainActivity) : Screen {
         cl.minHeight = 0
         cl.minimumHeight = 0
         cl.setPadding(0, 0, 0, 0)
-        cl.contentDescription = "Clear lane"
+        cl.contentDescription = "Clear track"
         row.addView(cl, LinearLayout.LayoutParams(ui.dp(38), ui.dp(48)).also { it.marginStart = ui.dp(5) })
         clearBtns.add(cl)
 
@@ -459,7 +460,7 @@ class HomeScreen(private val a: MainActivity) : Screen {
             Inst.AMBIENT -> a.showTab(MainActivity.TAB_AMBIENT)
             Inst.RHYTHM -> a.openGuitar(0)
             Inst.RIFF -> a.openGuitar(1)
-            else -> ui.toast("This lane is empty. Tap the number ${i + 1} to choose an instrument.")
+            else -> ui.toast("This track is empty. Tap the number ${i + 1} to choose an instrument.")
         }
     }
 
@@ -545,7 +546,7 @@ class HomeScreen(private val a: MainActivity) : Screen {
         if (c < 0) return
         val was = e.cueAny
         e.setCue(c, !e.isCue(c))
-        if (!was && e.cueAny) ui.toast("CUE: this lane plays in the headphones only (Mixer: Output)")
+        if (!was && e.cueAny) ui.toast("CUE: this track plays in the headphones only (Mixer: Output)")
         refresh()
     }
 
@@ -554,12 +555,12 @@ class HomeScreen(private val a: MainActivity) : Screen {
     private fun confirmClear(i: Int) {
         if (lanes.type[i] == Inst.EMPTY || lanes.type[i] == Inst.SONG || lanes.type[i] == Inst.VOICE) return
         android.app.AlertDialog.Builder(a)
-            .setTitle("Clear lane ${i + 1}?")
-            .setMessage("${lanes.label(i)}: steps off, sound out, lane Empty. Tap its number to pick again.")
+            .setTitle("Clear track ${i + 1}?")
+            .setMessage("${lanes.label(i)}: steps off, sound out, track Empty. Tap its number to pick again.")
             .setPositiveButton("Clear") { _, _ ->
                 clearLane(i)
                 refresh()
-                ui.toast("Lane ${i + 1} cleared")
+                ui.toast("Track ${i + 1} cleared")
             }
             .setNegativeButton("Cancel", null)
             .show()
@@ -568,13 +569,13 @@ class HomeScreen(private val a: MainActivity) : Screen {
     /** 3.83 C ALL (Home's bar): C on every lane, asked once. */
     fun confirmClearAll() {
         android.app.AlertDialog.Builder(a)
-            .setTitle("Clear all lanes?")
-            .setMessage("Every lane: steps off, sound out, lane Empty. Tap a number to pick again. " +
+            .setTitle("Clear all tracks?")
+            .setMessage("Every track: steps off, sound out, track Empty. Tap a number to pick again. " +
                 "The library and the recordings in Q1–Q6 are not touched.")
             .setPositiveButton("Clear all") { _, _ ->
                 for (i in 0 until LaneSetup.N) clearLane(i)
                 refresh()
-                ui.toast("All lanes cleared")
+                ui.toast("All tracks cleared")
             }
             .setNegativeButton("Cancel", null)
             .show()

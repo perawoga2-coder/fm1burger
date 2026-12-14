@@ -192,7 +192,7 @@ class StepEditor(private val a: MainActivity, private val lane: Int) {
 
         val sv = LockableScrollView(a)
         sv.addView(box)
-        val dlg = AlertDialog.Builder(a).setTitle("LANE ${lane + 1}  ·  ${a.lanes.label(lane)}  ·  STEPS")
+        val dlg = AlertDialog.Builder(a).setTitle("TRACK ${lane + 1}  ·  ${a.lanes.label(lane)}  ·  STEPS")
             .setView(sv)
             .setPositiveButton("◀ HOME", null)
             .create()
