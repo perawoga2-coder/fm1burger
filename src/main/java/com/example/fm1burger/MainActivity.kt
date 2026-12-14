@@ -540,6 +540,9 @@ class MainActivity : Activity() {
         hxText.addView(hxTitle)
         hxText.addView(hxHint)
         hx.addView(hxText, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        // 4.40: BANK: the Maker Bank, straight from Home
+        hx.addView(ui.button("BANK") { hint("BANK"); showTab(TAB_LIBRARY) },
+            LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, ui.dp(40)).also { it.marginStart = ui.dp(8) })
         // 3.70: the FM-1's own screen, full size, over the USB cable (STACK 4.19-beta or newer)
         hx.addView(ui.button("FM MONITOR") { hint("FM MONITOR"); fmMonitor.open() },
             LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, ui.dp(40)).also { it.marginStart = ui.dp(8) })
