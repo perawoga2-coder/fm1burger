@@ -2,6 +2,8 @@
 > แฟ้มที่อ่านบ่อยที่สุด อัปเดตท้ายทุกรอบงาน ของที่เสร็จ+เจ้าของลองแล้ว → เสนอย้ายไป 1-CORE (รอ "โอเค")
 
 ## รุ่นล่าสุด
+- 4.43-pro (versionCode 165): เจ้าของเข้าใจว่าเป็นบั๊ก (Sam Track 2 กลับไปสเต็ป track 1) แต่จริงๆ ตารางสเต็ปทุก track วาดสีส้มเหมือนกัน เลยดูเหมือน track 1 -> StepGridView มี color; หน้า Steps ใช้สีของ Sam Track นั้น (Theme.TRACK_COLORS) ตามปุ่มเลือก track; โค้ดเลือก track ไม่ผิด ไม่ได้แก้
+  - ยังไม่ได้ลองบนแท็บเล็ต ไม่ได้เช็กลายเซ็น APK
 - 4.42-pro (versionCode 164): เจ้าของสั่ง "เปลี่ยนคำว่า lane เป็น track ทุกที่" -> ข้อความที่เจ้าของเห็นใน Vacuum, Burger VACUUM, TakeAll, Automation, Song, StackSong notes, BurgerSong notes, MixSend, Mixer, BigKeyboard, SoundPicker, ปุ่ม RESET TRACKS (LANES 1-8 ONLY -> TRACKS 1-8 ONLY)
   - เปลี่ยนเฉพาะข้อความ ไม่แตะชื่อตัวแปร/คีย์ JSON ("lanes" ใน Project/Parts เหมือนเดิม เพื่อไม่ให้ไฟล์เซฟเก่าอ่านไม่ได้)
   - ยังไม่ได้ลองบนแท็บเล็ต ไม่ได้เช็กลายเซ็น APK

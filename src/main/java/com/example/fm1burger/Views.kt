@@ -159,6 +159,7 @@ class StepGridView(ctx: Context) : View(ctx) {
 
     var track: Track? = null
     var playStep = -1
+    var color = Theme.ACCENT
     var onEdit: (() -> Unit)? = null
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private var paintMode = 0   // 1 = paint, 2 = erase
@@ -197,10 +198,10 @@ class StepGridView(ctx: Context) : View(ctx) {
                 val st = t.steps[base + s]
                 if (st.on) {
                     val row = (ROWS / 2 - st.pitch).coerceIn(0, ROWS - 1)
-                    paint.color = Theme.ACCENT
+                    paint.color = color
                     c.drawRect(s * cw + 1.5f, row * rh + 1.5f, (s + 1) * cw - 1.5f, (row + 1) * rh - 1.5f, paint)
                 }
-                paint.color = if (st.on) Theme.ACCENT else Theme.PANEL3
+                paint.color = if (st.on) color else Theme.PANEL3
                 val bh = sh * st.level
                 c.drawRect(s * cw + 3f, h - bh, (s + 1) * cw - 3f, h, paint)
             }
