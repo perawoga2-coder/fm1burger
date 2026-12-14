@@ -1,0 +1,5 @@
+cmake_minimum_required(VERSION 3.22.1)
+project(direct)
+add_library(direct SHARED direct.cpp)
+find_library(log-lib log)
+target_link_libraries(direct ${log-lib})

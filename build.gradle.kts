@@ -16,8 +16,14 @@ android {
         manifestPlaceholders["inboxAuthority"] = "com.makerhip.burgerstudio.pro.inbox"
         minSdk = 23
         targetSdk = 36                                // 3.67: Google Play asks new apps for Android 16
-        versionCode = 167
-        versionName = "4.45-pro"
+        versionCode = 168
+        versionName = "4.50-pro"
+        // 4.50: the FM-1's USB audio is read straight from the kernel (src/main/cpp/direct.cpp, from STACK Module)
+        ndk { abiFilters += "arm64-v8a" }
+    }
+
+    externalNativeBuild {
+        cmake { path = file("src/main/cpp/CMakeLists.txt") }
     }
 
     // 3.66: every build is signed with the Maker Hip release key (below), the debug build too. (The old fixed debug

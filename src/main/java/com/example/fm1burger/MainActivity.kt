@@ -1093,6 +1093,7 @@ class MainActivity : Activity() {
     val hub by lazy { DeviceHub(this) }
     /** 3.54: the audio box (MASTER CLOCK and SOUND switches for the FM-1). */
     val audioBox by lazy { AudioBox(this) }
+    val usbAudio by lazy { UsbAudio(this) }          // 4.50: the FM-1s' USB audio, straight from the kernel (as STACK Module)
     /** 3.55: the FM-1 over Bluetooth MIDI (the CONNECT button of the audio box and of Setup). */
     val ble by lazy { BleLink(this) }
 

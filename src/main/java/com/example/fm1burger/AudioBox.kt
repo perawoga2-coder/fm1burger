@@ -22,29 +22,25 @@ import android.widget.ScrollView
 import android.widget.TextView
 
 /**
- * 3.54 AUDIO BOX: one panel, like a hardware box, for how the app and the FM-1 (STACK firmware) play together.
+ * AUDIO BOX: one panel, like a hardware box, for how the app and the FM-1 play together.
  *
  *  MASTER CLOCK   BURGER: the app leads (it sends the MIDI clock, also while stopped, Start, Stop, Continue and Song
  *                 Position, and takes no notice of the FM-1's clock). DEVICE: the app sends nothing of the kind and
- *                 follows the FM-1's clock. The same LEAD / FOLLOW the SYNC button has always set; this is the switch
- *                 that decides it for an FM-1.
- *  SOUND          SEPARATE: as always (the app on the tablet's output, the FM-1 on its own speaker).
- *                 BOTH 3.5: the app on the tablet's 3.5 mm jack (the FM-1 on its own jack: two cables to a mixer).
- *                 MERGED IN BURGER: the FM-1's sound comes in over USB audio and plays in the app's mix; the FM-1's
- *                 own output is muted (STACK's MUTE, sent again every second; stack/docs/PROTOCOL.md).
- *                 MERGED → 3.5 (3.82): MERGED, and the app's whole mix on the tablet's 3.5 mm jack. On a hub every USB
- *                 audio input is played in the mix (the first is [Engine.fm1In], the next ones [Engine.hubIn]).
+ *                 follows the FM-1's clock. The same LEAD / FOLLOW the SYNC button has always set.
+ *  SOUND          SEPARATE: the app on the tablet's output (the system's choice), the FM-1 on its own speaker.
+ *                 MERGED: 4.50: every FM-1's USB audio is read straight from the kernel ([UsbAudio], [Direct], taken
+ *                 from STACK Module) and mixed into the app's own sound. The app plays it, so it comes out of the
+ *                 tablet's 3.5 mm jack (or a USB-C headset, else the speaker), never into an FM-1. The FM-1 is not
+ *                 muted by the app: set its own volume down for what you do not want to hear twice.
  *
- * Nothing here can leave the sound dead: a plug that goes sets SOUND back to SEPARATE and the output is opened again;
- * the FM-1 is only muted while its sound really arrives, and unmutes by itself 3 s after the app stops asking.
+ * Nothing here can leave the sound dead: a plug that goes lets the output go back to the system's, and the output is
+ * opened again.
  */
 class AudioBox(private val a: MainActivity) {
 
     companion object {
         const val SEPARATE = 0
-        const val BOTH35 = 1
         const val MERGED = 2
-        const val MERGED35 = 3
         private val WIRED = setOf(
             AudioDeviceInfo.TYPE_WIRED_HEADSET, AudioDeviceInfo.TYPE_WIRED_HEADPHONES, AudioDeviceInfo.TYPE_LINE_ANALOG
         )
@@ -58,25 +54,21 @@ class AudioBox(private val a: MainActivity) {
     var clockDevice = prefs.getInt("clock", 0) == 1
         private set
 
-    /** SOUND: SEPARATE / BOTH35 / MERGED / MERGED35. Remembered. */
-    var sound = prefs.getInt("sound", SEPARATE).coerceIn(SEPARATE, MERGED35)
+    /** SOUND: SEPARATE / MERGED. Remembered. (Before 4.50 there were four places: BOTH 3.5 is SEPARATE now, MERGED → 3.5 is MERGED.) */
+    var sound = if (prefs.getInt("sound", SEPARATE) >= MERGED) MERGED else SEPARATE
         private set
 
-    private fun merged(m: Int = sound) = m == MERGED || m == MERGED35
-    private fun to35(m: Int = sound) = m == BOTH35 || m == MERGED35
-    private val extraId = IntArray(3) { -1 }      // the device each of Engine.hubIn reads (to notice a swap)
+    private fun merged() = sound == MERGED
 
-    private var forced = false                 // BOTH 3.5 set the engine's Output (so leaving it gives it back)
+    private var forced = false                 // the output was pinned by MERGED (so leaving it gives it back)
     private var background = false
-    private var muteSent = false               // a MUTE ON went out since the last MUTE OFF
-    private var lastMuteMs = 0L
-    @Volatile private var ackState = 0
-    @Volatile private var ackMs = 0L
+    private var yieldUntil = 0L
     private var note = ""                      // the box's status line: the last thing that happened
     private var ticks = 0
-    private var seenFirst = false
+    private var rowsSig = ""
 
     private val audioCb = object : AudioDeviceCallback() {
+        private var seenFirst = false
         override fun onAudioDevicesAdded(added: Array<out AudioDeviceInfo>) {
             if (!seenFirst) {                  // (Android tells of everything that is there, once, at the start)
                 seenFirst = true
@@ -95,12 +87,7 @@ class AudioBox(private val a: MainActivity) {
             am.registerAudioDeviceCallback(audioCb, main)
         } catch (ex: Exception) {
         }
-        a.sampleLink().onMuteAck = { st ->
-            ackState = st
-            ackMs = System.currentTimeMillis()
-        }
-        // what was set last time; with no 3.5 mm plug in, BOTH 3.5 falls back at once (and says so)
-        main.postDelayed({ if (to35()) force35(false) }, 800)
+        a.usbAudio.start()
     }
 
     fun stop() {
@@ -108,7 +95,7 @@ class AudioBox(private val a: MainActivity) {
             am.unregisterAudioDeviceCallback(audioCb)
         } catch (ex: Exception) {
         }
-        leaveMerged()
+        a.usbAudio.stop()
     }
 
     // ---------------- MASTER CLOCK ----------------
@@ -143,130 +130,83 @@ class AudioBox(private val a: MainActivity) {
         null
     }
 
-    private fun speakerOut(): AudioDeviceInfo? = try {
-        am.getDevices(AudioManager.GET_DEVICES_OUTPUTS).firstOrNull { it.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER }
+    private fun outOf(type: Int): AudioDeviceInfo? = try {
+        am.getDevices(AudioManager.GET_DEVICES_OUTPUTS).firstOrNull { it.type == type }
     } catch (ex: Exception) {
         null
     }
 
+    fun setSound(m: Int) {
+        val to = if (m >= MERGED) MERGED else SEPARATE
+        if (to == sound) return
+        sound = to
+        prefs.edit().putInt("sound", to).apply()
+        if (to == MERGED) {
+            pinOutput()
+            say("SOUND: MERGED. The FM-1s play through the app.")
+        } else {
+            a.usbAudio.stopAll()
+            releaseOutput()
+            say("SOUND: SEPARATE. The app and the FM-1 each on their own output.")
+        }
+        refresh()
+    }
+
     /**
-     * 4.44: MERGED mutes the FM-1, so the app's mix must not go to it. With the FM-1 on USB, Android's own choice
-     * is the FM-1 (a USB audio sink) and everything would be silent: the output is pinned to the tablet speaker
-     * (or the headphones when plugged in; checked twice a second) unless the Mixer's Output was chosen by hand.
+     * MERGED: the app's mix must never go to an FM-1 (Android's own choice, with an FM-1 on USB, can be the FM-1 itself).
+     * The 3.5 mm jack first, then a USB-C headset, then the speaker (as STACK Module does). Checked twice a second, so a
+     * plug that comes or goes is followed. An output chosen by hand in the Mixer is left alone.
      */
-    private fun pinSpeaker() {
+    private fun pinOutput() {
         val cur = a.engine.outputId()
-        if (cur >= 0 && !forced) return                 // the Mixer's Output was chosen by hand: left alone
-        val d = wiredOut() ?: speakerOut() ?: return    // 4.45: a 3.5 mm plug / headphones win over the speaker
+        if (cur >= 0 && !forced) return
+        val d = wiredOut() ?: outOf(AudioDeviceInfo.TYPE_USB_HEADSET) ?: outOf(AudioDeviceInfo.TYPE_BUILTIN_SPEAKER) ?: return
         if (d.id == cur) return
         forced = true
         a.engine.setOutput(d)
     }
 
-    /** Every USB audio input Android shows (the FM-1, and on a hub the other FM-1s), in Android's order. */
-    private fun usbIns(): List<AudioDeviceInfo> = try {
-        am.getDevices(AudioManager.GET_DEVICES_INPUTS).filter {
-            it.type == AudioDeviceInfo.TYPE_USB_DEVICE || it.type == AudioDeviceInfo.TYPE_USB_HEADSET
-        }
-    } catch (ex: Exception) {
-        emptyList()
-    }
-
-    private fun extraOn(): Boolean = a.engine.hubIn.any { it.on }
-
-    fun setSound(m: Int) {
-        if (m == sound && !to35(m)) return
-        if (merged() && !merged(m)) leaveMerged()
-        if (!to35(m) && forced) {
+    private fun releaseOutput() {
+        if (forced) {
             forced = false
             a.engine.setOutput(null)
         }
-        sound = m
-        prefs.edit().putInt("sound", m).apply()
-        when (m) {
-            BOTH35, MERGED35 -> force35(true)
-            MERGED -> {
-                pinSpeaker()
-                say("SOUND: MERGED IN BURGER. The FM-1 plays through the app.")
-            }
-            else -> say("SOUND: SEPARATE. The app and the FM-1 each on their own output.")
-        }
-        refresh()
-    }
-
-    private fun force35(byHand: Boolean) {
-        val d = wiredOut()
-        val both = sound != MERGED35
-        if (d == null) {
-            // no plug: BOTH 3.5 goes back to SEPARATE, MERGED → 3.5 to MERGED (the sound still comes into the app)
-            val back = if (both) SEPARATE else MERGED
-            val name = if (both) "SEPARATE" else "MERGED"
-            sound = back
-            prefs.edit().putInt("sound", back).apply()
-            if (forced) {
-                forced = false
-                a.engine.setOutput(null)
-            }
-            say(if (byHand) "No 3.5 mm plug in the tablet → $name" else "3.5 unplugged → $name")
-        } else {
-            forced = true
-            a.engine.setOutput(d)
-            say(if (both) "SOUND: BOTH 3.5. The app plays on the tablet's 3.5 mm jack."
-                else "SOUND: MERGED → 3.5. The FM-1 sound plays in the app, out of the tablet's 3.5 mm jack.")
-        }
-        refresh()
     }
 
     /** An output came or went. Never a dead output: what was chosen and is gone is let go, and the output is opened again. */
     private fun routeChanged(removed: Array<out AudioDeviceInfo>?) {
         val chosen = a.engine.outputId()
-        if (to35() && wiredOut() == null) {
-            force35(false)                               // (sets the output back to the system's and says so)
-        } else if (removed != null && chosen >= 0 && removed.any { it.id == chosen }) {
+        if (removed != null && chosen >= 0 && removed.any { it.id == chosen }) {
             forced = false
             a.engine.setOutput(null)
             say("The chosen output was unplugged → the tablet's own output")
         } else {
             a.engine.reopenOutput()
         }
+        if (merged() && !background) pinOutput()
         refresh()
     }
 
     /** RESTART AUDIO: the output opened again on the system's own choice (the Mixer's Output goes back to Default). */
     fun restartAudio() {
-        a.engine.resetLimiter()                          // 3.61: (a limiter held down by a bad sample comes back up)
-        if (to35()) {
-            force35(true)
-        } else {
-            forced = false
-            a.engine.setOutput(null)
-        }
+        a.engine.resetLimiter()                          // (a limiter held down by a bad sample comes back up)
+        forced = false
+        a.engine.setOutput(null)
+        a.usbAudio.stopAll()                             // (MERGED opens every FM-1 again within a second)
+        if (merged()) pinOutput()
         say("Audio output restarted")
     }
 
-    private fun leaveMerged() {
-        a.engine.fm1In.stop()
-        for (h in a.engine.hubIn) h.stop()
-        extraId.fill(-1)
-        if (muteSent) {
-            try {
-                a.sampleLink().mute(false)
-            } catch (ex: Exception) {
-            }
-            muteSent = false
-        }
-    }
-
-    /** A recording or the live voice is about to open an input: MERGED lets go of its own first (it comes back after). */
+    /** A recording or the live voice is about to open an input: the FM-1s let go of theirs first (they come back after). */
     fun yieldInput() {
-        if (a.engine.fm1In.on || extraOn() || muteSent) leaveMerged()
-        ticks = 1                                  // (and does not open it again for a second)
+        a.usbAudio.stopAll()
+        yieldUntil = System.currentTimeMillis() + 1500L
     }
 
-    /** The app is not on screen (or closes): the FM-1 plays by itself again. */
+    /** The app is not on screen (or closes): the FM-1s play by themselves only. */
     fun onBackground() {
         background = true
-        leaveMerged()
+        a.usbAudio.stopAll()
     }
 
     fun onForeground() {
@@ -278,46 +218,9 @@ class AudioBox(private val a: MainActivity) {
         ticks++
         // 3.55: the Bluetooth link closed without Android saying so (MidiLink dropped it): looked for again
         if (a.ble.state == BleLink.CONNECTED && !a.midi.isOpen(a.ble.midiId)) a.ble.onMidiGone(a.ble.midiId)
-        val mon = a.engine.fm1In
-        if (merged() && !background) {
-            // the USB input is one thing at a time: a recording or the live voice has it first, and meanwhile the FM-1
-            // plays by itself (it is not muted)
-            val busy = a.recorder.running || a.engine.vocal.on
-            val ins = if (a.midi.connected && !busy) usbIns() else emptyList()
-            val dev = ins.firstOrNull()
-            if (dev == null) {
-                if (mon.on || extraOn() || muteSent) leaveMerged()
-            } else if (!mon.on && ticks % 20 == 0) {
-                mon.start(dev)
-            }
-            // 3.82: a hub: the next USB audio inputs each in their own reader (one per device, kept while it stays)
-            val more = ins.drop(1)
-            val ex = a.engine.hubIn
-            for (k in ex.indices) {
-                val m = ex[k]
-                val d = more.getOrNull(k)
-                if (d == null || (m.on && extraId[k] != d.id)) {
-                    if (m.on) m.stop()
-                    extraId[k] = -1
-                }
-                if (d != null && !m.on && ticks % 20 == 0 && m.start(d) == null) extraId[k] = d.id
-            }
-            val now = System.currentTimeMillis()
-            if (mon.alive() && now - lastMuteMs >= 1000L) {      // the FM-1's sound arrives: its own output off, asked every second
-                lastMuteMs = now
-                try {
-                    a.sampleLink().mute(true)
-                    muteSent = true
-                } catch (ex: Exception) {
-                }
-            } else if (!mon.alive() && muteSent && now - lastMuteMs >= 1000L) {
-                leaveMerged()                                    // nothing arrives any more: the FM-1 sounds again
-            }
-        } else if (mon.on || extraOn() || muteSent) {
-            leaveMerged()
-        }
-        if (sound == MERGED && !background && ticks % 10 == 0) pinSpeaker()      // 4.44
-        if (to35() && ticks % 10 == 0 && wiredOut() == null) force35(false)   // (should the callback not come)
+        val busy = a.recorder.running || a.engine.vocal.on || System.currentTimeMillis() < yieldUntil
+        a.usbAudio.tick(merged() && !background && !busy)
+        if (merged() && !background && ticks % 10 == 0) pinOutput()
         if (dialog != null && ticks % 2 == 0) refresh()
     }
 
@@ -336,6 +239,7 @@ class AudioBox(private val a: MainActivity) {
     private var status: TextView? = null
     private var bleBtn: android.widget.Button? = null
     private var bleText: TextView? = null
+    private var mixBox: LinearLayout? = null
     private var keysSeen = 0L
     private var keysMs = 0L
 
@@ -366,14 +270,20 @@ class AudioBox(private val a: MainActivity) {
         face.addView(cl)
 
         face.addView(section("SOUND"), ui.fullWidth(16))
-        val ss = BoxSwitch(a, listOf("SEPARATE", "BOTH 3.5", "MERGED\nIN BURGER", "MERGED\n→ 3.5")) { setSound(it) }
+        val ss = BoxSwitch(a, listOf("SEPARATE", "MERGED")) { setSound(if (it == 1) MERGED else SEPARATE) }
         soundSw = ss
-        face.addView(ss, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ui.dp(104)))
+        face.addView(ss, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ui.dp(92)))
         val sl = ui.row()
         sl.addView(led("3.5 PLUG", Theme.YELLOW), ui.w(1f, 2))
         sl.addView(led("USB AUDIO", Theme.BLUE), ui.w(1f, 2))
-        sl.addView(led("FM-1 MUTED", Theme.RED), ui.w(1f, 2))
         face.addView(sl)
+
+        // 4.50: the FM-1s in the mix: MIX, then VOL and PAN of each (rebuilt when an FM-1 comes or goes)
+        face.addView(section("FM-1 MIX"), ui.fullWidth(16))
+        val mb = ui.col()
+        mixBox = mb
+        face.addView(mb)
+        rowsSig = "?"
 
         // 3.55: the FM-1 over Bluetooth MIDI
         face.addView(section("FM-1 BLUETOOTH"), ui.fullWidth(16))
@@ -388,7 +298,7 @@ class AudioBox(private val a: MainActivity) {
         bleText = bt
         face.addView(bt, ui.fullWidth(4))
 
-        face.addView(section("FM-1 INPUT LEVEL"), ui.fullWidth(16))
+        face.addView(section("FM-1 LEVEL"), ui.fullWidth(16))
         val m = BoxMeter(a)
         meter = m
         face.addView(m, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ui.dp(22)))
@@ -427,6 +337,7 @@ class AudioBox(private val a: MainActivity) {
             status = null
             bleBtn = null
             bleText = null
+            mixBox = null
             leds.clear()
         }
         dialog = d
@@ -446,21 +357,42 @@ class AudioBox(private val a: MainActivity) {
         return l
     }
 
+    /** The FM-1 MIX block: one MIX slider, and for each running FM-1 its name with VOL and PAN. Built again when the set of FM-1s changes. */
+    private fun buildMix() {
+        val box = mixBox ?: return
+        val ui = a.ui
+        val u = a.usbAudio
+        val rows = u.rows()
+        val sig = rows.joinToString(",") { it.id.toString() }
+        if (sig == rowsSig) return
+        rowsSig = sig
+        box.removeAllViews()
+        box.addView(ui.slider("MIX", 100, u.masterPct(), { "$it %" }) { u.setMasterPct(it) }.view)
+        if (rows.isEmpty()) {
+            box.addView(ui.text("—", 11f, Theme.FAINT), ui.fullWidth(2))
+        }
+        for (r in rows) {
+            box.addView(ui.text(r.name, 12f, Theme.TEXT, true), ui.fullWidth(8))
+            box.addView(ui.slider("VOL", 200, u.gainPct(r), { "$it %" }) { u.setGainPct(r, it) }.view)
+            box.addView(ui.slider("PAN", 200, u.panPct(r) + 100, { v -> if (v == 100) "C" else if (v < 100) "L" + (100 - v) else "R" + (v - 100) }) {
+                u.setPanPct(r, it - 100)
+            }.view)
+        }
+    }
+
     private fun refresh() {
         if (dialog == null) return
         val e = a.engine
-        val mon = e.fm1In
+        val u = a.usbAudio
         val conn = a.midi.connected
         clockSw?.set(if (clockDevice) 1 else 0)
-        soundSw?.set(sound)
+        soundSw?.set(if (merged()) 1 else 0)
         leds["FM-1"]?.set(conn)
         leds["CLOCK OUT"]?.set(conn && e.sendClock && !e.follow)
         leds["CLOCK IN"]?.set(conn && a.midi.clockActive())
         leds["3.5 PLUG"]?.set(wiredOut() != null)
-        val usbN = (if (mon.alive()) 1 else 0) + e.hubIn.count { it.alive() }
-        leds["USB AUDIO"]?.set(usbN > 0)
-        val muted = muteSent && ackState == 1 && System.currentTimeMillis() - ackMs < 2500L
-        leds["FM-1 MUTED"]?.set(muted)
+        leds["USB AUDIO"]?.set(u.count() > 0)
+        buildMix()
         // 3.55: Bluetooth, and the FM-1's keys arriving (kept off the pads: the lamp shows that they come)
         leds["BT"]?.set(a.ble.state == BleLink.CONNECTED)
         val nk = a.midi.fm1Notes
@@ -474,18 +406,11 @@ class AudioBox(private val a: MainActivity) {
         bleBtn?.let { a.ui.styleButton(it, a.ble.state == BleLink.CONNECTED) }
         val bs = a.ble.statusLine()
         if (bleText?.text.toString() != bs) bleText?.text = bs
-        var lv = if (mon.on) mon.level else 0f
-        for (h in e.hubIn) if (h.on && h.level > lv) lv = h.level
-        meter?.set(lv)
+        meter?.set(if (merged()) u.level() else 0f)
+        val busy = a.recorder.running || e.vocal.on
         val line = when {
-            merged() && !conn -> "MERGED: waiting for the FM-1 (plug it in by USB). Nothing is muted."
-            merged() && (a.recorder.running || e.vocal.on) -> "MERGED paused: the microphone or a recording is using the input. The FM-1 plays by itself."
-            merged() && !mon.on && mon.error.isNotEmpty() -> "MERGED: ${mon.error}. The FM-1 plays by itself."
-            merged() && !mon.on -> "MERGED: looking for the FM-1's USB audio…"
-            merged() && usbN > 1 -> "MERGED: $usbN USB audio inputs play through the app." + (if (sound == MERGED35) " Out on 3.5." else "")
-            merged() && mon.alive() && muteSent && !muted && System.currentTimeMillis() - lastMuteMs > 400L ->
-                "MERGED: the FM-1 does not answer MUTE (it needs STACK 0.4.1 or newer). You may hear it twice."
-            merged() && mon.alive() -> "MERGED: the FM-1 plays through the app." + (if (sound == MERGED35) " Out on 3.5." else "")
+            merged() && busy -> "MERGED: PAUSED (MIC / REC)"
+            merged() && u.note.isNotEmpty() -> "MERGED: " + u.note
             clockDevice && conn && !a.midi.clockActive() -> "MASTER CLOCK DEVICE: no clock from the FM-1 yet."
             else -> note
         }

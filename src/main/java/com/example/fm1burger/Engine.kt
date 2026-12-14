@@ -264,11 +264,12 @@ class Engine {
         pauseReq = true
     }
 
-    /** 3.54: the FM-1's USB audio played in the mix (the audio box's MERGED IN BURGER). */
-    val fm1In = Fm1Monitor()
-
-    /** 3.82: more USB audio inputs on a hub (a second and third FM-1), played in the mix next to [fm1In]. */
-    val hubIn = Array(3) { Fm1Monitor() }
+    /**
+     * 4.50: the FM-1's USB audio, read straight from the kernel by the native mixer (Direct, from STACK Module).
+     * UsbAudio sets this while streams run; each block takes one block of the mix, at this engine's rate.
+     */
+    @Volatile var usbIn = false
+    private val usbBuf = ShortArray(BLOCK * 2)
 
     /** 3.54: the id of the Output chosen (Mixer, or the audio box), or -1 for the system's own choice. */
     fun outputId(): Int = outDevice?.id ?: -1
@@ -1237,6 +1238,7 @@ class Engine {
             val split = cueSplit
             val swap = cueSwap
 
+            val usbN = if (usbIn) Direct.mix(usbBuf, BLOCK) else 0
             for (f in 0 until BLOCK) {
                 while (nextTick < nTicks && tickFrames[nextTick] <= f) {
                     onTick(f, t0)
@@ -1319,17 +1321,9 @@ class Engine {
                 bank.renderLayers()
                 l += bank.outL * gRest
                 r += bank.outR * gRest
-                if (fm1In.on) {                    // 3.54 MERGED IN BURGER: the FM-1's own sound, from its USB audio
-                    fm1In.render()
-                    l += fm1In.outL
-                    r += fm1In.outR
-                }
-                for (h in hubIn) {                 // 3.82: the other USB audio inputs of a hub, summed in
-                    if (h.on) {
-                        h.render()
-                        l += h.outL
-                        r += h.outR
-                    }
+                if (usbN > 0) {                    // 4.50: the FM-1s' own sound, from their USB audio (Direct)
+                    l += usbBuf[f2] * (1f / 32768f)
+                    r += usbBuf[f2 + 1] * (1f / 32768f)
                 }
                 if (stemOn) {
                     stemBuf[ST][f2] = pm * mv; stemBuf[ST][f2 + 1] = pm * mv
