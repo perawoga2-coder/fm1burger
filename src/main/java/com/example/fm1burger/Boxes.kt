@@ -106,6 +106,7 @@ object Boxes {
         kitBoxes.add(Box("Electronic") { it.startsWith("Drum_") })
         for (k in kits) { val set = k.slots.filter { it.isNotEmpty() }.toSet(); kitBoxes.add(Box(k.name) { it in set }) }
         l.add(Box("Drum Kits", kitBoxes))
+        l.add(Box("Bass Pack") { it.startsWith("BP ") })               // 4.39: the 21 bass sounds (BP 04 .. BP 27)
         l.add(Box("Piano · Flute · Sax") { it.startsWith("Grand Piano ") || it.startsWith("Flute ") || it.startsWith("Tenor Sax ") })
         val edits = File(ctx.filesDir, "drumedit")
         l.add(Box("Drum Edits") { File(edits, "$it.json").exists() })
@@ -120,7 +121,7 @@ object Boxes {
         val n = name.trim()
         if (n.isEmpty()) return false
         val titles = ArrayList<String>()
-        titles.addAll(listOf("Synths", "Drum Kits", "Piano · Flute · Sax", "Drum Edits", "My Recordings"))
+        titles.addAll(listOf("Synths", "Drum Kits", "Bass Pack", "Piano · Flute · Sax", "Drum Edits", "My Recordings"))
         for (k in builtInKits()) titles.add(k.name)
         synths?.values?.let { titles.addAll(it) }
         return titles.any { it.equals(n, ignoreCase = true) }

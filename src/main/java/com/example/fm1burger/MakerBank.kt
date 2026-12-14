@@ -125,6 +125,21 @@ object MakerBank {
         return made
     }
 
+    /**
+     * 4.39: the Bass Pack ("BP 04 .. BP 27", 21 bass sounds) is put in once, on its own flag, so a built-in sound the
+     * user deleted earlier is not brought back by it. Returns how many were written, -1 when it was done before.
+     */
+    fun installBass(ctx: Context, store: Store, busy: (() -> Boolean)? = null, cancel: (() -> Boolean)? = null): Int {
+        val prefs = ctx.getSharedPreferences("makerbank", Context.MODE_PRIVATE)
+        if (prefs.getInt("bp", 0) >= 1) return -1
+        val made = install(ctx, store, force = true, busy = busy, cancel = cancel, only = { it.startsWith("BP ") })
+        val all = (ctx.assets.list("bank") ?: emptyArray()).filter { it.startsWith("BP ") && it.endsWith(".flac") }
+        if (all.isNotEmpty() && all.all { File(store.dir, it.removeSuffix(".flac") + ".wav").exists() }) {
+            prefs.edit().putInt("bp", 1).apply()
+        }
+        return made
+    }
+
     /** an asset (FLAC, mono or stereo, 44.1 kHz) -> mono floats. No boxing: a plain array that doubles when full. */
     private fun decode(ctx: Context, asset: String): FloatArray? {
         // the asset may be compressed inside the APK, so the extractor reads a copy

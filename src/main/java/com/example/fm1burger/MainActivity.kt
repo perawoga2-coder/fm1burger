@@ -820,6 +820,17 @@ class MainActivity : Activity() {
                     ui.toast("Maker Bank: $made new sounds (synths, drum kits, piano, flute, sax)")
                 }
             }
+            val bass = try {                                       // 4.39: the Bass Pack, once
+                MakerBank.installBass(this, store, busy = { engine.playing || Live.busy() }, cancel = { isDestroyed })
+            } catch (ex: Exception) {
+                -1
+            }
+            runOnUiThread {
+                if (bass > 0 && !isFinishing && !isDestroyed) {
+                    libraryScreen.refresh()
+                    ui.toast("Maker Bank: Bass Pack $bass sounds")
+                }
+            }
         }.start()
     }
 
