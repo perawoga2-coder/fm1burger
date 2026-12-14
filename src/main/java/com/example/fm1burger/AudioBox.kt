@@ -143,6 +143,24 @@ class AudioBox(private val a: MainActivity) {
         null
     }
 
+    private fun speakerOut(): AudioDeviceInfo? = try {
+        am.getDevices(AudioManager.GET_DEVICES_OUTPUTS).firstOrNull { it.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER }
+    } catch (ex: Exception) {
+        null
+    }
+
+    /**
+     * 4.44: MERGED mutes the FM-1, so the app's mix must not go to it. With the FM-1 on USB, Android's own choice
+     * is the FM-1 (a USB audio sink) and everything would be silent: the output is pinned to the tablet speaker
+     * unless the Mixer's Output (or 3.5 mm) was chosen by hand.
+     */
+    private fun pinSpeaker() {
+        if (a.engine.outputId() >= 0) return
+        val d = speakerOut() ?: return
+        forced = true
+        a.engine.setOutput(d)
+    }
+
     /** Every USB audio input Android shows (the FM-1, and on a hub the other FM-1s), in Android's order. */
     private fun usbIns(): List<AudioDeviceInfo> = try {
         am.getDevices(AudioManager.GET_DEVICES_INPUTS).filter {
@@ -165,7 +183,10 @@ class AudioBox(private val a: MainActivity) {
         prefs.edit().putInt("sound", m).apply()
         when (m) {
             BOTH35, MERGED35 -> force35(true)
-            MERGED -> say("SOUND: MERGED IN BURGER. The FM-1 plays through the app.")
+            MERGED -> {
+                pinSpeaker()
+                say("SOUND: MERGED IN BURGER. The FM-1 plays through the app.")
+            }
             else -> say("SOUND: SEPARATE. The app and the FM-1 each on their own output.")
         }
         refresh()
@@ -293,6 +314,7 @@ class AudioBox(private val a: MainActivity) {
         } else if (mon.on || extraOn() || muteSent) {
             leaveMerged()
         }
+        if (sound == MERGED && !background && ticks % 10 == 0) pinSpeaker()      // 4.44
         if (to35() && ticks % 10 == 0 && wiredOut() == null) force35(false)   // (should the callback not come)
         if (dialog != null && ticks % 2 == 0) refresh()
     }
