@@ -16,7 +16,7 @@ android {
         manifestPlaceholders["inboxAuthority"] = "com.makerhip.burgerstudio.pro.inbox"
         minSdk = 23
         targetSdk = 36                                // 3.67: Google Play asks new apps for Android 16
-        versionCode = 165
+        versionCode = 166
         versionName = "4.44-pro"
     }
 
