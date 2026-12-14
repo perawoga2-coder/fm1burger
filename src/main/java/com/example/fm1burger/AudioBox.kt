@@ -152,11 +152,13 @@ class AudioBox(private val a: MainActivity) {
     /**
      * 4.44: MERGED mutes the FM-1, so the app's mix must not go to it. With the FM-1 on USB, Android's own choice
      * is the FM-1 (a USB audio sink) and everything would be silent: the output is pinned to the tablet speaker
-     * unless the Mixer's Output (or 3.5 mm) was chosen by hand.
+     * (or the headphones when plugged in; checked twice a second) unless the Mixer's Output was chosen by hand.
      */
     private fun pinSpeaker() {
-        if (a.engine.outputId() >= 0) return
-        val d = speakerOut() ?: return
+        val cur = a.engine.outputId()
+        if (cur >= 0 && !forced) return                 // the Mixer's Output was chosen by hand: left alone
+        val d = wiredOut() ?: speakerOut() ?: return    // 4.45: a 3.5 mm plug / headphones win over the speaker
+        if (d.id == cur) return
         forced = true
         a.engine.setOutput(d)
     }
