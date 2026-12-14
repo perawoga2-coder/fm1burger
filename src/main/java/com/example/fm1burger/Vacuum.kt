@@ -120,10 +120,10 @@ class Vacuum(private val a: MainActivity) {
                     where.addView(r)
                 }
                 where.check(100)
-                val head = ui.text("CLEAR EVERYTHING: every lane, pad, bassline, synth, guitar and the song list are " +
+                val head = ui.text("CLEAR EVERYTHING: every track, pad, bassline, synth, guitar and the song list are " +
                     "cleared first, so only the FM-1's song plays. The library's sounds and the recordings kept in Q1–Q6 stay.\n\n" +
-                    "LANES 1–8 ONLY: lanes 1 to 8 get the song, lanes 9 and on and the rest stay as they are.\n\n" +
-                    "WHERE: one bar writes that bar's steps only, the other bars stay. A lane that already has a sound keeps it.", 13f, Theme.TEXT)
+                    "TRACKS 1–8 ONLY: tracks 1 to 8 get the song, tracks 9 and on and the rest stay as they are.\n\n" +
+                    "WHERE: one bar writes that bar's steps only, the other bars stay. A track that already has a sound keeps it.", 13f, Theme.TEXT)
                 head.setPadding(ui.dp(20), ui.dp(12), ui.dp(20), 0)
                 val box = ui.col()
                 box.addView(head)
@@ -137,7 +137,7 @@ class Vacuum(private val a: MainActivity) {
                         VacuumApply.clearAll(e, a.lanes)
                         apply(sg, planAll, data, bar(), true, loopDb)
                     }
-                    .setNeutralButton("Lanes 1–8 only") { _, _ -> apply(sg, plan, data, bar(), false, loopDb) }
+                    .setNeutralButton("Tracks 1–8 only") { _, _ -> apply(sg, plan, data, bar(), false, loopDb) }
                     .setNegativeButton("Cancel", null).show()
             }
         }.start()
@@ -181,10 +181,10 @@ class Vacuum(private val a: MainActivity) {
                 "the drums louder and dirtier than STACK's. Turn it to 0 to hear them as on the FM-1.")
         a.homeScreen.refresh()
         a.refreshCurrent()
-        val at = if (bar < 0) "on lanes 1 to 8" else "on lanes 1 to 8, bar ${bar + 1} (steps ${bar * Pat.slot() + 1}–${(bar + 1) * Pat.slot()}; the other bars are as they were)"
+        val at = if (bar < 0) "on tracks 1 to 8" else "on tracks 1 to 8, bar ${bar + 1} (steps ${bar * Pat.slot() + 1}–${(bar + 1) * Pat.slot()}; the other bars are as they were)"
         val head = "The FM-1's song is $at, in its own order: ${song.bpm} BPM, ${StackSounds.SIG_NAME[song.sig.coerceIn(0, 4)]}." +
             (plan.acts.firstOrNull { it.loop && it.type != VacuumPlan.EMPTY }?.takeIf { bar < 0 }?.let {
-                " The loop of track ${it.lane + 1} is on lane ${it.lane + 1}, as a looping sample of ${it.fit} bar${if (it.fit > 1) "s" else ""}."
+                " The loop of track ${it.lane + 1} is on track ${it.lane + 1}, as a looping sample of ${it.fit} bar${if (it.fit > 1) "s" else ""}."
             } ?: "") +
             "\n\nCarried over: sounds, steps and their notes, LEVEL, PITCH, FILTER, EDIT's START / LENGTH / REVERSE, FIT of 1, 2 or 4 bars, " +
             "and the effects the app has (DELAY, ECHO, REVERB, OVERDRIVE, CHORUS, LO-FI, ROBOT; FLANGER as the Phaser).\n" +
@@ -292,7 +292,7 @@ object VacuumApply {
                     k = (0 until n).firstOrNull { (inst to it) !in taken } ?: -1
                 }
                 if (k < 0) {
-                    notes.add("T${act.lane + 1} ${act.track.label}: no ${if (inst == Inst.SAMPLE) "Sampler track" else "Drum pad"} is free. Lane ${act.lane + 1} stays as it was.")
+                    notes.add("T${act.lane + 1} ${act.track.label}: no ${if (inst == Inst.SAMPLE) "Sampler track" else "Drum pad"} is free. Track ${act.lane + 1} stays as it was.")
                     acts[act.lane] = LaneAct(act.lane, VacuumPlan.EMPTY, 0, act.track, null, act.semis, act.loop, act.fit)
                     keep[act.lane] = true          // (nothing is written there)
                     continue
@@ -314,7 +314,7 @@ object VacuumApply {
             if (kept && act.type == VacuumPlan.EMPTY) continue       // (DIRECT SPLIT: no room: the lane as it was)
             val d = if (act.file != null) data[act.file] else null
             if (!kept && act.type != VacuumPlan.EMPTY && d == null) {
-                notes.add("T${act.lane + 1} ${s.label}: \"${act.file}\" could not be read. Lane ${act.lane + 1} is left empty.")
+                notes.add("T${act.lane + 1} ${s.label}: \"${act.file}\" could not be read. Track ${act.lane + 1} is left empty.")
             }
             if (act.type == VacuumPlan.EMPTY || (!kept && d == null)) {
                 if (bar < 0) {                     // (DIRECT SPLIT: a lane that gets nothing stays as it was)
@@ -326,10 +326,10 @@ object VacuumApply {
             if (act.type == VacuumPlan.SAMPLE) {
                 val t = e.tracks[act.idx]
                 if (kept) {
-                    if (t.sampleName != act.file) notes.add("T${act.lane + 1} ${s.label}: lane ${act.lane + 1} keeps its sound " +
-                        "\"${t.sampleName.removeSuffix(".wav")}\" (one sound a lane); only the steps of this bar came.")
+                    if (t.sampleName != act.file) notes.add("T${act.lane + 1} ${s.label}: track ${act.lane + 1} keeps its sound " +
+                        "\"${t.sampleName.removeSuffix(".wav")}\" (one sound a track); only the steps of this bar came.")
                     if (act.loop || t.loop) {
-                        if (act.loop) notes.add("T${act.lane + 1}: lane ${act.lane + 1} keeps its loop; the new loop is in the library as \"${act.file?.removeSuffix(".wav")}\".")
+                        if (act.loop) notes.add("T${act.lane + 1}: track ${act.lane + 1} keeps its loop; the new loop is in the library as \"${act.file?.removeSuffix(".wav")}\".")
                         continue
                     }
                     val want = v[StackTrack.PITCH] + act.semis
@@ -405,8 +405,8 @@ object VacuumApply {
             } else {
                 val p = e.pads[act.idx]
                 if (kept) {
-                    if (p.name != act.file) notes.add("T${act.lane + 1} ${s.label}: lane ${act.lane + 1} keeps its sound " +
-                        "\"${p.name.removeSuffix(".wav")}\" (one sound a lane); only the steps of this bar came.")
+                    if (p.name != act.file) notes.add("T${act.lane + 1} ${s.label}: track ${act.lane + 1} keeps its sound " +
+                        "\"${p.name.removeSuffix(".wav")}\" (one sound a track); only the steps of this bar came.")
                     for (b in barsTo) for (i in 0 until slot) {
                         val q = (b * slot + i).coerceIn(0, Cfg.STEPS - 1)
                         p.on[q] = i < song.steps && s.on[song.pageOf(b) * 16 + i]

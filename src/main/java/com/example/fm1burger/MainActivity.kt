@@ -550,7 +550,7 @@ class MainActivity : Activity() {
         hx.addView(ui.button("VACUUM FM-1") { hint("VACUUM FM-1"); Vacuum(this).start() },
             LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, ui.dp(40)).also { it.marginStart = ui.dp(8) })
         hx.addView(ui.button("Reset tracks") {
-            hint("RESET LANES")
+            hint("RESET TRACKS")
             lanes.reset()
             homeScreen.refresh()
         }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, ui.dp(40)).also { it.marginStart = ui.dp(8) })

@@ -17,7 +17,7 @@ import java.util.Locale
 /**
  * 3.28: the sound picker of a Home lane (Sampler or Drum), a window over Home.
  * First the groups as icons (with how many sounds each holds), then the names of one group: tap a name to pick
- * and hear it, "✓ Put on lane N" puts it on the lane.
+ * and hear it, "✓ Put on track N" puts it on the lane.
  */
 class SoundPicker(private val a: MainActivity, private val lane: Int) {
 

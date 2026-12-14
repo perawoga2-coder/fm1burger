@@ -58,12 +58,12 @@ class BurgerVacuum(private val a: MainActivity) {
         val plan = BurgerPlan.plan(sg, a.lanes.type, a.lanes.idx, Cfg.TRACKS, Inst.SAMPLE)
         val none = IntArray(a.lanes.type.size)        // (Inst.EMPTY everywhere)
         val planAll = BurgerPlan.plan(sg, none, none, Cfg.TRACKS, Inst.SAMPLE)
-        val head = ui.text("The FM-1's steps (tracks 1 to 4) go on lanes 1 to 4 as Sampler tracks with no sound: " +
+        val head = ui.text("The FM-1's steps (tracks 1 to 4) go on tracks 1 to 4 as Sampler tracks with no sound: " +
             "load one with L if you want one. The FM-1's own sound comes in live over USB audio (SOUND: MERGED) and " +
             "plays with them; it is not recorded.\n\n" +
-            "CLEAR EVERYTHING: every lane, pad, bassline, synth, guitar and the song list are cleared first, so only the " +
+            "CLEAR EVERYTHING: every track, pad, bassline, synth, guitar and the song list are cleared first, so only the " +
             "FM-1's steps play. The library's sounds and the recordings kept in Q1–Q6 stay.\n\n" +
-            "LANES 1–4 ONLY: lanes 1 to 4 get the steps, the rest stays as it is.", 13f, Theme.TEXT)
+            "TRACKS 1–4 ONLY: tracks 1 to 4 get the steps, the rest stays as it is.", 13f, Theme.TEXT)
         head.setPadding(ui.dp(20), ui.dp(12), ui.dp(20), ui.dp(4))
         val sc = ScrollView(a)
         sc.addView(head)
@@ -73,7 +73,7 @@ class BurgerVacuum(private val a: MainActivity) {
                 VacuumApply.clearAll(e, a.lanes)
                 apply(sg, planAll, true)
             }
-            .setNeutralButton("Lanes 1–4 only") { _, _ -> apply(sg, plan, false) }
+            .setNeutralButton("Tracks 1–4 only") { _, _ -> apply(sg, plan, false) }
             .setNegativeButton("Cancel", null).show()
     }
 
@@ -94,7 +94,7 @@ class BurgerVacuum(private val a: MainActivity) {
         a.refreshCurrent()
         val lanes = plan.acts.joinToString(", ") { "lane ${it.lane + 1} (T${it.lane + 1})" }
         val msg = TextView(a)
-        msg.text = (if (plan.acts.isEmpty()) "No lane got steps." else "The FM-1's steps are on $lanes.") +
+        msg.text = (if (plan.acts.isEmpty()) "No track got steps." else "The FM-1's steps are on $lanes.") +
             (if (sg.bpm > 0 && !e.follow) " ${sg.bpm} BPM." else "") +
             (if (!live) "\n\nSOUND is MERGED now: the FM-1 plays through the app, live (Audio box)." else "") +
             "\n\nNot carried over: the sound of the synth, its notes after the first of a step, DIV, SWING, GATE, ratchet, " +

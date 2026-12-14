@@ -95,7 +95,7 @@ class MixerScreen(private val a: MainActivity) : Screen {
         op.addView(ui.text("Headphones (CUE \uD83C\uDFA7)", 14f, Theme.ACCENT, true), ui.fullWidth(10))
         op.addView(
             ui.text(
-                "A lane in CUE is silent in the main output and plays in the headphones: a USB interface with 4 " +
+                "A track in CUE is silent in the main output and plays in the headphones: a USB interface with 4 " +
                     "outputs (1-2 main, 3-4 headphones), or headphones next to another Output (the tablet speaker), " +
                     "or a split cable. Recordings and exports always get the whole mix.",
                 12f, Theme.DIM
@@ -357,7 +357,7 @@ class MixerScreen(private val a: MainActivity) : Screen {
         return n
     }
 
-    /** "A1 Kick": the pad and its sound, as the Home lane names it. */
+    /** "A1 Kick": the pad and its sound, as the Home track names it. */
     private fun padLabel(k: Int): String {
         val n = e.pads[k].name
         val sn = n.removeSuffix(".wav").removePrefix("Drum_").replace('_', ' ')
@@ -394,7 +394,7 @@ class MixerScreen(private val a: MainActivity) : Screen {
             f.value = e.pads[k].volume
             f.onChange = { v -> e.pads[k].volume = v }
             c.addView(f, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(240)))
-            c.addView(ui.text("Drum lane on Home (this pad only)", 11f, Theme.DIM))
+            c.addView(ui.text("Drum track on Home (this pad only)", 11f, Theme.DIM))
             val m = ui.button("Mute") {
                 e.pads[k].mute = !e.pads[k].mute
                 refreshMutes()

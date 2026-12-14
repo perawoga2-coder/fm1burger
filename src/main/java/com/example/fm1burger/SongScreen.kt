@@ -258,10 +258,10 @@ class SongScreen(private val a: MainActivity) : Screen {
             // what it holds: the part on screen is counted live (its snapshot is only taken when it is left)
             val live = if (onScreen && !p.full) a.homeScreen.lanesInUse() else -1
             val holds = when {
-                live > 0 -> "$live lane" + (if (live == 1) "" else "s")
+                live > 0 -> "$live track" + (if (live == 1) "" else "s")
                 live == 0 -> ""
                 !p.used -> ""
-                p.full && p.lanes >= 0 -> "${p.lanes} lane" + (if (p.lanes == 1) "" else "s")
+                p.full && p.lanes >= 0 -> "${p.lanes} track" + (if (p.lanes == 1) "" else "s")
                 else -> "${p.count()} steps"
             }
             val lit = holds.isNotEmpty() || p.hasClip()

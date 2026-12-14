@@ -265,7 +265,7 @@ class BigKeyboard(private val a: MainActivity, private val lane: KeyLane, startO
             if (d == null || d.size < 2) {
                 if (!saidNoSound) {
                     saidNoSound = true
-                    ui.toast("This lane has no sound yet. Pick Grand Piano or Organ.")
+                    ui.toast("This track has no sound yet. Pick Grand Piano or Organ.")
                 }
                 return 0
             }
@@ -369,7 +369,7 @@ class BigKeyboard(private val a: MainActivity, private val lane: KeyLane, startO
                     if (got) useSound(w)
                     else {
                         ui.toast((if (w == 1) "Grand Piano" else "The organ") +
-                            " is not in the Maker Bank on this device (its sounds install at the first start): Lane sound.")
+                            " is not in the Maker Bank on this device (its sounds install at the first start): Track sound.")
                         sound = 0
                         paint()
                     }
@@ -415,7 +415,7 @@ class BigKeyboard(private val a: MainActivity, private val lane: KeyLane, startO
         // the sound, the last hit
         val r1 = ui.row()
         r1.addView(ui.button("✕ CLOSE") { dlg.dismiss() }, ui.w(0f, 2))
-        val names = arrayOf("Lane sound: " + lane.name, "Grand Piano", "Organ")
+        val names = arrayOf("Track sound: " + lane.name, "Grand Piano", "Organ")
         for (i in names.indices) {
             val b = ui.button(names[i]) { pickSound(i) }
             b.maxLines = 1

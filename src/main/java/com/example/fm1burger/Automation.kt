@@ -289,7 +289,7 @@ class AutomationScreen(private val a: MainActivity) : Screen {
         }
         r.addView(recBtn, ui.w(1f, 3))
         r.addView(eraseBtn, ui.w(1f, 3))
-        r.addView(ui.button("Clear lane") {
+        r.addView(ui.button("Clear track") {
             auto.clear(laneView.lane)
             laneView.invalidate()
             refreshInfo()
@@ -328,8 +328,8 @@ class AutomationScreen(private val a: MainActivity) : Screen {
         usedText = ui.text("", 12f, Theme.DIM)
         content.addView(usedText, ui.fullWidth(6))
         content.addView(ui.text(
-            "The lanes belong to the project (they play in every part). A step with no value keeps the knob where it was; " +
-                "a lane with nothing in it leaves the knob to you.", 11f, Theme.DIM), ui.fullWidth(6))
+            "The tracks belong to the project (they play in every part). A step with no value keeps the knob where it was; " +
+                "a track with nothing in it leaves the knob to you.", 11f, Theme.DIM), ui.fullWidth(6))
     }
 
     private fun pick() {
@@ -347,7 +347,7 @@ class AutomationScreen(private val a: MainActivity) : Screen {
     private fun refreshButtons() {
         ui.styleButton(recBtn, rec, Theme.RED)
         ui.styleButton(eraseBtn, laneView.erase, Theme.YELLOW)
-        onBtn.text = if (auto.enabled) "Automation: ON (all lanes)" else "Automation: OFF (knobs by hand only)"
+        onBtn.text = if (auto.enabled) "Automation: ON (all tracks)" else "Automation: OFF (knobs by hand only)"
         ui.styleButton(onBtn, auto.enabled, Theme.GREEN)
     }
 

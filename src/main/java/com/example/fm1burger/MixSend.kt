@@ -87,7 +87,7 @@ object MixSend {
             .setTitle("Whole song → MIX")
             .setMessage("The song as it is arranged: $n part" + (if (n == 1) "" else "s") + " · $total bars · " +
                 time(total * Pat.barSeconds(a.engine.bpmF)) + " at BPM ${a.engine.bpm}.\n" +
-                "Every lane that plays goes to 16 Track's INBOX as its own stem, from bar 1.")
+                "Every track that plays goes to 16 Track's INBOX as its own stem, from bar 1.")
             .setPositiveButton("Send") { _, _ -> start(a, "song", "$NAME · whole song", parts, bars) }
             .setNegativeButton("Cancel", null)
             .show()
@@ -400,7 +400,7 @@ object MixSend {
             return
         }
         if (list.isEmpty()) {
-            a.ui.toast("Nothing to send: no lane plays there (everything is empty or muted)")
+            a.ui.toast("Nothing to send: no track plays there (everything is empty or muted)")
             return
         }
         busy = true
@@ -499,7 +499,7 @@ object MixSend {
                     return
                 }
                 if (tracks.length() == 0) {
-                    finish("Nothing to send: every lane there is silent")
+                    finish("Nothing to send: every track there is silent")
                     return
                 }
                 val o = JSONObject()

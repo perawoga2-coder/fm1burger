@@ -185,10 +185,10 @@ object BurgerPlan {
             val what = if (s.engineName.isNotEmpty()) "T${t + 1} ${s.engineName}" else "T${t + 1}"
             if (!s.used) {
                 empty.add(t)
-                notes.add("$what: no step plays. Lane ${t + 1} is left empty.")
+                notes.add("$what: no step plays. Track ${t + 1} is left empty.")
             } else if (free.isEmpty()) {
                 empty.add(t)
-                notes.add("$what: no Sampler track is free. Lane ${t + 1} is left empty.")
+                notes.add("$what: no Sampler track is free. Track ${t + 1} is left empty.")
             } else acts.add(Act(t, free.removeAt(0), s))
         }
         return Result(acts, empty, notes)

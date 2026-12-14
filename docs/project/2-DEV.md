@@ -2,6 +2,9 @@
 > แฟ้มที่อ่านบ่อยที่สุด อัปเดตท้ายทุกรอบงาน ของที่เสร็จ+เจ้าของลองแล้ว → เสนอย้ายไป 1-CORE (รอ "โอเค")
 
 ## รุ่นล่าสุด
+- 4.42-pro (versionCode 164): เจ้าของสั่ง "เปลี่ยนคำว่า lane เป็น track ทุกที่" -> ข้อความที่เจ้าของเห็นใน Vacuum, Burger VACUUM, TakeAll, Automation, Song, StackSong notes, BurgerSong notes, MixSend, Mixer, BigKeyboard, SoundPicker, ปุ่ม RESET TRACKS (LANES 1-8 ONLY -> TRACKS 1-8 ONLY)
+  - เปลี่ยนเฉพาะข้อความ ไม่แตะชื่อตัวแปร/คีย์ JSON ("lanes" ใน Project/Parts เหมือนเดิม เพื่อไม่ให้ไฟล์เซฟเก่าอ่านไม่ได้)
+  - ยังไม่ได้ลองบนแท็บเล็ต ไม่ได้เช็กลายเซ็น APK
 - 4.41-pro (versionCode 163): เจ้าของสั่ง "เรียก track ไม่ใช่ lane (Home: Track 1-19), หน้าแซมใช้ Sam Track 1-5, BANK ส่งไปได้ทั้ง 19 track"
   - คำที่เจ้าของเห็น: Home/ตัวเลือกเสียง/เคลียร์/toast: lane -> track; LaneSetup.label ของแทร็กแซมเปิล = "Sam Track N"; หน้าแซม/Steps/FX/Mixer/ปุ่ม bank: "Track N" -> "Sam Track N"; ปุ่ม Reset lanes -> Reset tracks; ชื่อหน้า Home "Lanes" -> "Tracks"; Maker Bank: "→ Home track" (19 track), "→ Sam Track" (1-5)
   - ยังไม่เปลี่ยนคำ lane ใน Vacuum / TakeAll / Automation / Song / ข้อความของ Burger VACUUM (ไม่ได้สั่ง; ถ้าต้องการบอกได้)

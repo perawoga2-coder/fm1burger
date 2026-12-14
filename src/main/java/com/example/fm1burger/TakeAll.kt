@@ -30,7 +30,7 @@ class TakeAllPanel(private val a: MainActivity) {
         box.setPadding(ui.dp(16), ui.dp(12), ui.dp(16), ui.dp(4))
         box.addView(ui.title("TAKE ALL"))
         val hint = ui.text(
-            "SEND →  copies every lane that is not muted (patterns, sounds, volumes) into a slot. The screen stays " +
+            "SEND →  copies every track that is not muted (patterns, sounds, volumes) into a slot. The screen stays " +
                 "as it is, so you can go on to the next part.\n← RECALL  puts a slot back on screen.\n" +
                 "The Song page plays Q1 to Q6 in your order.", 12f, Theme.DIM
         )
@@ -67,7 +67,7 @@ class TakeAllPanel(private val a: MainActivity) {
         var sub = when {
             !p.used -> "empty"
             isScreen(i) && !p.full -> "the screen itself, not sent yet"
-            p.full && p.lanes >= 0 -> "holds ${p.lanes} lane" + (if (p.lanes == 1) "" else "s")
+            p.full && p.lanes >= 0 -> "holds ${p.lanes} track" + (if (p.lanes == 1) "" else "s")
             else -> "holds ${p.count()} steps"
         }
         if (p.hasClip()) sub += " · rec ${p.clipBars} bars"
@@ -106,7 +106,7 @@ class TakeAllPanel(private val a: MainActivity) {
             send(i)
             return
         }
-        val what = if (p.full && p.lanes >= 0) "${p.lanes} lane" + (if (p.lanes == 1) "" else "s") else "${p.count()} steps"
+        val what = if (p.full && p.lanes >= 0) "${p.lanes} track" + (if (p.lanes == 1) "" else "s") else "${p.count()} steps"
         AlertDialog.Builder(a)
             .setTitle("Replace ${qName(i)}?")
             .setMessage("${qName(i)} already holds $what. They are replaced by everything that is in use on screen now." +
@@ -121,7 +121,7 @@ class TakeAllPanel(private val a: MainActivity) {
         bank.send(i, n)
         a.preloadBank()
         build()
-        ui.toast("Sent to ${qName(i)}: $n lane" + (if (n == 1) "" else "s") + ". The screen stays as it is.")
+        ui.toast("Sent to ${qName(i)}: $n track" + (if (n == 1) "" else "s") + ". The screen stays as it is.")
     }
 
     private fun askRecall(src: PartSnap, name: String, same: Boolean) {

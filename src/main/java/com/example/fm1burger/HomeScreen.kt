@@ -629,7 +629,7 @@ class HomeScreen(private val a: MainActivity) : Screen {
         views[i].changed()
     }
 
-    /** the file name of the sound a Sampler / Drum lane holds ("" for an empty lane and for the other instruments) */
+    /** the file name of the sound a Sampler / Drum track holds ("" for an empty track and for the other instruments) */
     private fun laneSound(i: Int): String = when (lanes.type[i]) {
         Inst.SAMPLE -> e.tracks[lanes.idx[i]].sampleName
         Inst.DRUM -> e.pads[lanes.idx[i]].name
@@ -1386,7 +1386,7 @@ class LaneView(
                 if (!steppable()) return false
                 tieGesture = true
                 if (lanes.type[lane] != Inst.SYNTH) {
-                    android.widget.Toast.makeText(context, "T: Analog synth lanes only", android.widget.Toast.LENGTH_SHORT).show()
+                    android.widget.Toast.makeText(context, "T: Analog synth tracks only", android.widget.Toast.LENGTH_SHORT).show()
                     return true
                 }
                 val c = cellAt(ev.x)

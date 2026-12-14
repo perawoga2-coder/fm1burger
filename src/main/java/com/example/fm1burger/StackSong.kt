@@ -328,9 +328,9 @@ object VacuumPlan {
                 1 -> {
                     val m = StackSounds.MAP[s.name]
                     if (m == null) {
-                        notes.add("T${t + 1} ${s.label}: the app does not know this sound. Lane ${t + 1} is left empty.")
+                        notes.add("T${t + 1} ${s.label}: the app does not know this sound. Track ${t + 1} is left empty.")
                     } else if (!hasFile(m.file)) {
-                        notes.add("T${t + 1} ${s.label}: \"${m.file.removeSuffix(".wav")}\" is not in the library (yet). Lane ${t + 1} is left empty.")
+                        notes.add("T${t + 1} ${s.label}: \"${m.file.removeSuffix(".wav")}\" is not in the library (yet). Track ${t + 1} is left empty.")
                     } else {
                         file[t] = m.file
                         semis[t] = m.semis
@@ -340,7 +340,7 @@ object VacuumPlan {
                 }
                 2 -> {
                     val f = findMy(s)
-                    if (f == null) notes.add("T${t + 1} MY ${s.slot} \"${s.name}\": this sample was not found in the app's library. Lane ${t + 1} is left empty.")
+                    if (f == null) notes.add("T${t + 1} MY ${s.slot} \"${s.name}\": this sample was not found in the app's library. Track ${t + 1} is left empty.")
                     else {
                         file[t] = f
                         want[t] = SAMPLE
@@ -351,8 +351,8 @@ object VacuumPlan {
                         file[t] = loopFile
                         want[t] = SAMPLE
                         if (loopFit != loopBars) notes.add("T${t + 1}: the loop is $loopBars bars long; the app's FIT has 1, 2, 4 or 8 bars, " +
-                            "so lane ${t + 1} fits it to $loopFit bars: it plays ${if (loopFit > loopBars) "slower and lower" else "faster and higher"} than on the FM-1.")
-                    } else if (song.hasLoop) notes.add("T${t + 1}: the loop could not be read. Lane ${t + 1} is left empty.")
+                            "so track ${t + 1} fits it to $loopFit bars: it plays ${if (loopFit > loopBars) "slower and lower" else "faster and higher"} than on the FM-1.")
+                    } else if (song.hasLoop) notes.add("T${t + 1}: the loop could not be read. Track ${t + 1} is left empty.")
                 }
             }
         }
@@ -376,7 +376,7 @@ object VacuumPlan {
             if (freePad.isNotEmpty()) idx[t] = freePad.removeAt(0)
             else {
                 want[t] = EMPTY
-                notes.add("T${t + 1} ${song.tracks[t].label}: no Drum pad is free. Lane ${t + 1} is left empty.")
+                notes.add("T${t + 1} ${song.tracks[t].label}: no Drum pad is free. Track ${t + 1} is left empty.")
             }
         }
         val acts = ArrayList<LaneAct>()
