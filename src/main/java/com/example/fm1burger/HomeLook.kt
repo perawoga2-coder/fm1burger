@@ -20,9 +20,9 @@ import android.graphics.drawable.Drawable
  */
 object HomeLook {
     /** a track row: dark violet glass (rgba 8,4,24 at .72) */
-    val ROW: Int = Color.argb(184, 8, 4, 24)
+    val ROW: Int = Color.argb(204, 8, 4, 24)
     /** the bars over the picture (page bar, header): the panel colors at about .72 */
-    val BAR: Int = Color.argb(184, 7, 16, 26)
+    val BAR: Int = Color.argb(232, 7, 16, 26)
 
     private var orbi = HashMap<Boolean, Typeface>()
     private var mono: Typeface? = null
