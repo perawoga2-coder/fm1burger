@@ -148,7 +148,6 @@ class MainActivity : Activity() {
         engine = Engine()
         recorder = Recorder(this)
         midi = MidiLink(this, engine)
-        midi.permissionAsker = { d, done -> usbAudio.askPermission(d, done) }   // 4.52: the FM-1's USB MIDI asks through the same queue as its audio
         project = Project(this)
         flow = RecordFlow(this)
 

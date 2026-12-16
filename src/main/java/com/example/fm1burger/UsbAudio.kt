@@ -43,8 +43,6 @@ class UsbAudio(private val a: MainActivity) {
     private val asked = HashSet<Int>()                    // devices already asked for permission
     private val permQueue = ArrayDeque<UsbDevice>()
     private var permAsking = false
-    /** 4.52: others (MidiLink: the FM-1's USB MIDI) waiting for the answer to a device's permission: (device id, what to do). */
-    private val waiters = ArrayList<Pair<Int, () -> Unit>>()
     private var ticks = 0
     private val restartMs = HashMap<Int, Long>()
     private var registered = false
@@ -60,12 +58,6 @@ class UsbAudio(private val a: MainActivity) {
             when (i.action) {
                 action -> {
                     permAsking = false
-                    val d = device(i)
-                    if (d != null) {
-                        val ready = waiters.filter { it.first == d.deviceId }
-                        waiters.removeAll(ready)
-                        for (w in ready) try { w.second() } catch (e: Exception) {}
-                    }
                     askNext()
                 }
                 UsbManager.ACTION_USB_DEVICE_DETACHED -> {
@@ -217,18 +209,6 @@ class UsbAudio(private val a: MainActivity) {
             dirs.isEmpty() -> "OPENING…"
             else -> "USB " + dirs.size + " / " + found
         }
-    }
-
-    /** 4.52: the same permission queue for the FM-1's USB MIDI (MidiLink): [done] runs when the answer is in (at once if it is given). */
-    fun askPermission(d: UsbDevice, done: () -> Unit) {
-        if (usb.hasPermission(d)) {
-            done()
-            return
-        }
-        waiters.add(d.deviceId to done)
-        asked.add(d.deviceId)                       // (tick() does not queue it a second time)
-        if (permQueue.none { it.deviceId == d.deviceId }) permQueue.addLast(d)
-        askNext()
     }
 
     private fun askNext() {
