@@ -631,7 +631,7 @@ class MainActivity : Activity() {
         if (!::homeScreen.isInitialized || navBtns.size < 2) return
         val c = Inst.color(Inst.SAMPLE)
         if (homeScreen.sheet.isOpen) ui.styleButton(navBtns[1], true, c, 10)
-        else if (cur == TAB_HOME) styleSampleHome()
+        else if (cur == TAB_HOME || cur == TAB_TRACKS) styleSampleHome()
         else ui.styleOutline(navBtns[1], c, false, 10)
     }
 
@@ -728,7 +728,7 @@ class MainActivity : Activity() {
         homeFab.visibility = if (i == TAB_HOME) View.GONE else View.VISIBLE
         tracksScreen.trackBar.visibility = if (i == TAB_TRACKS) View.VISIBLE else View.GONE
         homeBar?.visibility = if (i == TAB_HOME) View.VISIBLE else View.GONE   // (3.23: Home's line in the bar)
-        applyHomeLook(i == TAB_HOME)
+        applyHomeLook(i == TAB_HOME || i == TAB_TRACKS)      // 4.54: the SAMPLE page wears the same look
         takeBtn.visibility = if (i == TAB_HOME) View.VISIBLE else View.GONE
         screens.forEachIndexed { idx, s -> s.root.visibility = if (idx == i) View.VISIBLE else View.GONE }
         paintTabs()

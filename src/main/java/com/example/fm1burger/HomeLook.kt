@@ -24,6 +24,23 @@ object HomeLook {
     /** the bars over the picture (page bar, header): the panel colors at about .72 */
     val BAR: Int = Color.argb(232, 7, 16, 26)
 
+    /** 4.54: a work panel as dark glass with a thin light edge (design D) */
+    fun glass(ui: Ui): android.graphics.drawable.Drawable =
+        ui.chamfer(Color.argb(204, 8, 4, 24), 12, Color.argb(60, 255, 255, 255), 1)
+
+    /** 4.54: Orbitron on every button of a page, Share Tech Mono on the small texts (sizes kept close: Orbitron is wide). */
+    fun skin(ctx: Context, v: android.view.View) {
+        if (v is android.widget.TextView) {
+            if (v is android.widget.Button) {
+                v.typeface = orbitron(ctx, false)
+                v.textSize = v.textSize / v.resources.displayMetrics.scaledDensity * 0.9f
+            } else if (v !is android.widget.EditText && v !is android.widget.CheckBox) {
+                v.typeface = mono(ctx)
+            }
+        }
+        if (v is android.view.ViewGroup) for (i in 0 until v.childCount) skin(ctx, v.getChildAt(i))
+    }
+
     private var orbi = HashMap<Boolean, Typeface>()
     private var mono: Typeface? = null
 

@@ -113,6 +113,7 @@ class SamplingScreen(private val a: MainActivity) : Screen {
 
         // ---- the waveform
         val wp = ui.panel()
+        wp.background = HomeLook.glass(ui)                  // 4.54: design D
         val nr = ui.row()
         nr.gravity = Gravity.CENTER_VERTICAL
         nameText.maxLines = 1
@@ -209,6 +210,7 @@ class SamplingScreen(private val a: MainActivity) : Screen {
 
         // ---- REC (first: the waveform comes after it)
         val rp = ui.panel()
+        rp.background = HomeLook.glass(ui)
         val rr = ui.row()
         rr.gravity = Gravity.CENTER_VERTICAL
         recBtn = ui.button("●  REC") { rec() }
@@ -264,6 +266,7 @@ class SamplingScreen(private val a: MainActivity) : Screen {
 
         // ---- the effects
         val fp = ui.panel()
+        fp.background = HomeLook.glass(ui)
         val fh = ui.row()
         fh.gravity = Gravity.CENTER_VERTICAL
         fh.addView(ui.text("Effects", 14f, Theme.ACCENT, true), ui.w(1f, 0))
@@ -335,6 +338,9 @@ class SamplingScreen(private val a: MainActivity) : Screen {
         fp.addView(rmr, ui.fullWidth(2))
         content.addView(fp, ui.fullWidth(10))
         content.addView(quick.view, ui.fullWidth(10))
+        HomeLook.skin(a, content)                           // 4.54: Orbitron on the buttons, Share Tech Mono on the small texts
+        HomeLook.skin(a, trackBar)
+        nameText.typeface = HomeLook.orbitron(a, true)
         select(a.sel.coerceIn(0, Cfg.TRACKS - 1))
     }
 
