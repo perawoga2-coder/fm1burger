@@ -105,6 +105,10 @@ class MainActivity : Activity() {
     private lateinit var playBtn: Button
     private lateinit var takeBtn: Button             // 3.34: TAKE ALL, next to PLAY on the Home page
     private var homeBar: View? = null
+    // 4.52: the Home look (design D): the picture behind the page, the bars as glass over it
+    private lateinit var homeBg: HomeBgDrawable
+    private lateinit var headBox: View
+    private lateinit var pageBar: View
     private lateinit var syncBtn: Button
     private lateinit var camBtn: Button
     private lateinit var rearBtn: Button
@@ -294,12 +298,14 @@ class MainActivity : Activity() {
     private fun buildUi() {
         val root = LinearLayout(this)
         root.orientation = LinearLayout.VERTICAL
-        root.setBackgroundColor(Theme.BG)
+        homeBg = HomeBgDrawable(this)
+        root.background = homeBg
 
         // ---- header: transport, status, cue parts ----
         val head = LinearLayout(this)
         head.orientation = LinearLayout.VERTICAL
         head.setBackgroundColor(Theme.PANEL)
+        headBox = head
         head.setPadding(ui.dp(10), ui.dp(6), ui.dp(10), ui.dp(6))
 
         val r1 = ui.row()
@@ -525,6 +531,7 @@ class MainActivity : Activity() {
         val barRow = ui.row()
         barRow.gravity = android.view.Gravity.CENTER_VERTICAL
         barRow.setBackgroundColor(Theme.BG)
+        pageBar = barRow
         barRow.addView(tabScroll, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         val hx = ui.row()
         hx.gravity = android.view.Gravity.CENTER_VERTICAL
@@ -565,6 +572,14 @@ class MainActivity : Activity() {
         // 4.01: everything on Home into Q2 of the song (asks first)
         hx.addView(ui.button("COPY \u2192 Q2") { hint("COPY \u2192 Q2"); homeScreen.confirmCopyToQ2() },
             LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, ui.dp(40)).also { it.marginStart = ui.dp(8) })
+        // 4.52: Home's own bar wears Orbitron (these buttons show on Home only)
+        hxTitle.typeface = HomeLook.orbitron(this, true)
+        hxHint.typeface = HomeLook.mono(this)
+        for (k in 0 until hx.childCount) {
+            val v = hx.getChildAt(k)
+            if (v is Button) { v.typeface = HomeLook.orbitron(this, false); v.textSize = 10.5f }
+        }
+        takeBtn.typeface = HomeLook.orbitron(this, true)
         barRow.addView(hx, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1.3f))
         homeBar = hx
         root.addView(barRow)
@@ -615,7 +630,36 @@ class MainActivity : Activity() {
     fun refreshSampleButton() {
         if (!::homeScreen.isInitialized || navBtns.size < 2) return
         val c = Inst.color(Inst.SAMPLE)
-        if (homeScreen.sheet.isOpen) ui.styleButton(navBtns[1], true, c, 10) else ui.styleOutline(navBtns[1], c, false, 10)
+        if (homeScreen.sheet.isOpen) ui.styleButton(navBtns[1], true, c, 10)
+        else if (cur == TAB_HOME) styleSampleHome()
+        else ui.styleOutline(navBtns[1], c, false, 10)
+    }
+
+    /** 4.52: on Home the picture shows behind the page and the bars are glass over it; every other page is flat dark as before. */
+    private fun applyHomeLook(home: Boolean) {
+        if (!::homeBg.isInitialized) return
+        homeBg.home = home
+        headBox.setBackgroundColor(if (home) HomeLook.BAR else Theme.PANEL)
+        pageBar.setBackgroundColor(if (home) HomeLook.BAR else Theme.BG)
+        tabScroll.setBackgroundColor(if (home) android.graphics.Color.TRANSPARENT else Theme.BG)
+        if (::homeScreen.isInitialized) {
+            if (home) styleSampleHome()
+            else navBtns[1].typeface = Ui.MEDIUM
+        }
+    }
+
+    /** 4.52: SAMPLE on Home: the big pink-to-violet button of design D (white Orbitron). */
+    private fun styleSampleHome() {
+        if (navBtns.size < 2 || homeScreen.sheet.isOpen) return
+        val g = android.graphics.drawable.GradientDrawable(
+            android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT,
+            intArrayOf(android.graphics.Color.parseColor("#FF2BD6"), android.graphics.Color.parseColor("#A855F7")))
+        g.cornerRadius = ui.dp(14).toFloat()
+        val b = navBtns[1]
+        b.background = android.graphics.drawable.RippleDrawable(
+            android.content.res.ColorStateList.valueOf(Theme.alpha(android.graphics.Color.WHITE, 60)), g, null)
+        b.setTextColor(android.graphics.Color.WHITE)
+        b.typeface = HomeLook.orbitron(this, true)
     }
 
     fun openSection(k: Int) {
@@ -684,6 +728,7 @@ class MainActivity : Activity() {
         homeFab.visibility = if (i == TAB_HOME) View.GONE else View.VISIBLE
         tracksScreen.trackBar.visibility = if (i == TAB_TRACKS) View.VISIBLE else View.GONE
         homeBar?.visibility = if (i == TAB_HOME) View.VISIBLE else View.GONE   // (3.23: Home's line in the bar)
+        applyHomeLook(i == TAB_HOME)
         takeBtn.visibility = if (i == TAB_HOME) View.VISIBLE else View.GONE
         screens.forEachIndexed { idx, s -> s.root.visibility = if (idx == i) View.VISIBLE else View.GONE }
         paintTabs()

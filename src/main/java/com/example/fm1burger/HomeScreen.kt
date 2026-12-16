@@ -271,7 +271,7 @@ class HomeScreen(private val a: MainActivity) : Screen {
         body.orientation = LinearLayout.VERTICAL
         scroll.addView(content)
         val list = ui.col()
-        list.background = ui.chamfer(Theme.PANEL, 12, Theme.LINE, 1)
+        list.background = ui.chamfer(android.graphics.Color.TRANSPARENT, 12, Theme.alpha(Theme.NEON, 90), 1)   // 4.52: the picture shows through
         list.setPadding(ui.dp(6), ui.dp(6), ui.dp(6), ui.dp(6))
         // 4.02 T: with T on, dragging along a placed Analog synth step ties it on (a longer note)
         // 4.04 N: with N on, a tap on a lane opens its note page (Sampler / Drum: the step editor with the piano keys;
@@ -283,6 +283,7 @@ class HomeScreen(private val a: MainActivity) : Screen {
             if (LaneView.noteMode) ui.toast("N: tap a track to open its notes")
         }
         noteBtn.textSize = 13f
+        noteBtn.typeface = HomeLook.orbitron(a, true)
         noteBtn.minHeight = 0
         noteBtn.minimumHeight = 0
         noteBtn.setPadding(0, 0, 0, 0)
@@ -294,6 +295,7 @@ class HomeScreen(private val a: MainActivity) : Screen {
             if (LaneView.tie) ui.toast("T: drag along a placed synth step")
         }
         tieBtn.textSize = 13f
+        tieBtn.typeface = HomeLook.orbitron(a, true)
         tieBtn.minHeight = 0
         tieBtn.minimumHeight = 0
         tieBtn.setPadding(0, 0, 0, 0)
@@ -307,6 +309,7 @@ class HomeScreen(private val a: MainActivity) : Screen {
                 for (v in views) v.invalidate()
             }
             b.textSize = 12f
+            b.typeface = HomeLook.orbitron(a, true)
             b.minHeight = 0
             b.minimumHeight = 0
             b.setPadding(0, 0, 0, 0)
@@ -319,6 +322,7 @@ class HomeScreen(private val a: MainActivity) : Screen {
             paintBars()
         }
         followBtn.textSize = 12f
+        followBtn.typeface = HomeLook.orbitron(a, false)
         followBtn.minHeight = 0
         followBtn.minimumHeight = 0
         barRow.addView(followBtn, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, ui.dp(32)).also { it.marginStart = ui.dp(6) })
@@ -377,7 +381,7 @@ class HomeScreen(private val a: MainActivity) : Screen {
         val num = Button(a)
         num.text = "${i + 1}"
         num.textSize = 14f
-        num.typeface = Ui.BOLD
+        num.typeface = HomeLook.orbitron(a, true)      // 4.52
         num.isAllCaps = false
         num.minWidth = 0
         num.minimumWidth = 0
@@ -1006,8 +1010,8 @@ class LaneView(
     private var tieCell = 0
 
     init {
-        tp.textSize = 11f * d
-        tp.typeface = Ui.MEDIUM
+        tp.textSize = 10f * d
+        tp.typeface = HomeLook.orbitron(ctx, false)      // 4.52
     }
 
     /** The lane's volume, 0..1: the value the Mixer page's fader of this source shows; -1: an empty lane. */
@@ -1279,15 +1283,19 @@ class LaneView(
             } else {
                 p.color = Theme.alpha(Theme.NEON, if (beat) 30 else 14)
             }
-            chamferRect(c, r, 3f * d, p)
+            // 4.52: round step pads (design D)
+            val pcx = r.centerX()
+            val pcy = r.centerY()
+            val prad = min(r.width(), r.height()) / 2f - 0.5f * d
+            c.drawCircle(pcx, pcy, prad, p)
             p.style = Paint.Style.STROKE
             p.strokeWidth = d
             p.color = if (on) col else Theme.alpha(Theme.NEON, if (beat) 100 else 55)
-            chamferRect(c, r, 3f * d, p)
+            c.drawCircle(pcx, pcy, prad, p)
             p.style = Paint.Style.FILL
             if (s == playing) {
                 p.color = Theme.alpha(Theme.TEXT, 70)
-                chamferRect(c, r, 3f * d, p)
+                c.drawCircle(pcx, pcy, prad, p)
             }
             if (on) {
                 val nt = cellNote(s)
@@ -1436,7 +1444,7 @@ class LaneView(
         val cells = steppable()
 
         p.style = Paint.Style.FILL
-        p.color = Theme.BG
+        p.color = HomeLook.ROW                    // 4.52: dark glass, the picture shows through
         r.set(0f, 0f, w, h)
         chamferRect(c, r, 8 * d, p)
 
@@ -1606,8 +1614,8 @@ class LaneView(
             c.drawRoundRect(r, 6 * d, 6 * d, p)
             tp.color = Theme.TEXT
             c.drawText(txt, w - tw - 10 * d, 18.5f * d, tp)
-            tp.textSize = 11f * d
-            tp.typeface = Ui.MEDIUM
+            tp.textSize = 10f * d
+            tp.typeface = HomeLook.orbitron(context, false)
             room -= tw + 16 * d
         }
         label(c, TextUtils.ellipsize(name, tp, max(0f, room), TextUtils.TruncateAt.END).toString(),
