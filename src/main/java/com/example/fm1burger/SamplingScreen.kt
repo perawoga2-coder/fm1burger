@@ -408,6 +408,11 @@ class SamplingScreen(private val a: MainActivity) : Screen {
     /** 4.57: REC from the MPC page's strip (the source is the one chosen on this page) */
     fun recFromMpc() { rec() }
 
+    /** 4.60: the MPC page's MIC / INSTR / APP chips set (and read) the same REC source */
+    var recSource: Int
+        get() = src
+        set(v) { src = v; refresh() }
+
     /** 4.57: TAKE: the track as you hear it becomes a new sound in the Maker Bank, goes on the MPC pad it came from, and the MPC page opens */
     private fun take() {
         val q = a.mpcEditPad

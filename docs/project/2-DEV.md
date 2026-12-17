@@ -2,6 +2,7 @@
 > แฟ้มที่อ่านบ่อยที่สุด อัปเดตท้ายทุกรอบงาน ของที่เสร็จ+เจ้าของลองแล้ว → เสนอย้ายไป 1-CORE (รอ "โอเค")
 
 ## รุ่นล่าสุด
+- 4.60-pro (versionCode 178): หน้า MPC แถบแซมมีปุ่มเลือกแหล่งอัด SRC: MIC / INSTR / APP (ตัวเดียวกับหน้า SAMPLE: SamplingScreen.recSource)
 - 4.59-pro (versionCode 177): หน้าแรกมีปุ่ม MPC (แถว N / T / ห้อง / Follow) กดแล้วเปิดหน้า MPC; ไม่แตะอย่างอื่น
 - 4.58-pro (versionCode 176): ฟังก์ชัน MPC ที่วางรอไว้ใน 4.57 ทำงานจริงในเอนจิน (เจ้าของสั่ง "ที่เหลือด้วย" + HOLD)
   - Model.kt PadVoice: pitch (-12..+12 ครึ่งเสียง) / filter (1 = เปิด) / decay (1 = ทั้งเสียง) / hold / reqSemis / relReq + สถานะเธรดเสียง (fpos, env, lp ...) + reset()

@@ -75,6 +75,7 @@ class MpcScreen(private val a: MainActivity) : Screen {
     private val repBtns = ArrayList<Pair<Int, Button>>()
     private val levBtns = ArrayList<Pair<Int, Button>>()
     private val quantBtns = ArrayList<Pair<Int, Button>>()
+    private val srcChips = ArrayList<Pair<Int, Button>>()
     private lateinit var holdBtn: Button
     private lateinit var swingText: TextView
     private var repRun: Runnable? = null
@@ -212,6 +213,16 @@ class MpcScreen(private val a: MainActivity) : Screen {
         loopBtn = mb("LOOP", GREENN) { toggleLoop() }
         r1.addView(loopBtn, lp(0, ui.dp(42), 0.8f, 0, 0, 0))
         right.addView(r1)
+
+        // 4.60: where REC takes the sound from (the same choice as on the SAMPLE page)
+        val rs = ui.row()
+        rs.addView(label("SRC"), lp(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+        for ((k, n) in listOf("MIC", "INSTR", "APP").withIndex()) {
+            val b = mb(n, REDD) { a.tracksScreen.recSource = k; paintModes() }
+            srcChips.add(Pair(k, b))
+            rs.addView(b, lp(0, ui.dp(32), 1f, 3, 0, 0))
+        }
+        right.addView(rs, lp(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT, 0f, 0, 6))
 
         val r2 = ui.row()
         r2.addView(label("LOOP"), lp(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT))
@@ -825,6 +836,7 @@ class MpcScreen(private val a: MainActivity) : Screen {
         for ((dv, b) in repBtns) paintBtn(b, CYAN, noteRep == dv)
         for ((k, b) in levBtns) paintBtn(b, VIOLET, levels == k)
         for ((k, b) in quantBtns) paintBtn(b, ORANGE, quantMode == k)
+        for ((k, b) in srcChips) paintBtn(b, REDD, a.tracksScreen.recSource == k)
         paintBtn(holdBtn, GREENN, e.pads[selQ].hold)
     }
 
