@@ -76,7 +76,6 @@ class MpcScreen(private val a: MainActivity) : Screen {
     private val levBtns = ArrayList<Pair<Int, Button>>()
     private val quantBtns = ArrayList<Pair<Int, Button>>()
     private val srcChips = ArrayList<Pair<Int, Button>>()
-    private lateinit var holdBtn: Button
     private lateinit var swingText: TextView
     private var repRun: Runnable? = null
 
@@ -136,7 +135,7 @@ class MpcScreen(private val a: MainActivity) : Screen {
             pd.pitch = prefs.getFloat("pitch$q", 0f)
             pd.filter = prefs.getFloat("filter$q", 1f)
             pd.decay = prefs.getFloat("decay$q", 1f)
-            pd.hold = prefs.getBoolean("hold$q", false)
+            pd.hold = false                       // 4.62: HOLD taken off the page
         }
         e.swingTicks = prefs.getInt("swing", 0).coerceIn(0, 3)
         root.isFillViewport = true
@@ -822,9 +821,6 @@ class MpcScreen(private val a: MainActivity) : Screen {
             quantBtns.add(Pair(k, b))
             row.addView(b, lp(ui.dp(46), ui.dp(34), 0f, 3))
         }
-        row.addView(View(a), lp(ui.dp(14), 1))
-        holdBtn = mb("HOLD", GREENN) { toggleHold() }
-        row.addView(holdBtn, lp(ui.dp(60), ui.dp(34), 0f, 3))
         scroll.addView(row)
         return scroll
     }
@@ -850,19 +846,11 @@ class MpcScreen(private val a: MainActivity) : Screen {
         paintModes()
     }
 
-    private fun toggleHold() {
-        val pd = e.pads[selQ]
-        pd.hold = !pd.hold
-        prefs.edit().putBoolean("hold$selQ", pd.hold).apply()
-        paintModes()
-    }
-
     private fun paintModes() {
         for ((dv, b) in repBtns) paintBtn(b, CYAN, noteRep == dv)
         for ((k, b) in levBtns) paintBtn(b, VIOLET, levels == k)
         for ((k, b) in quantBtns) paintBtn(b, ORANGE, quantMode == k)
         for ((k, b) in srcChips) paintBtn(b, REDD, a.tracksScreen.recSource == k)
-        paintBtn(holdBtn, GREENN, e.pads[selQ].hold)
     }
 
     // ---------------- the page ----------------
@@ -881,7 +869,6 @@ class MpcScreen(private val a: MainActivity) : Screen {
         filterText.text = "${(pd.filter * 100f).toInt()}"
         if (!decayFader.touching) decayFader.value = pd.decay
         decayText.text = "${(pd.decay * 100f).toInt()}"
-        if (::holdBtn.isInitialized) paintBtn(holdBtn, GREENN, pd.hold)
     }
 
     override fun onShow() {
