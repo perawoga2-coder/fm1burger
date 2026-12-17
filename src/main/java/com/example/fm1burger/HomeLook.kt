@@ -72,19 +72,20 @@ object HomeLook {
 
 /** The root's background: flat dark on every page, the picture (cover-fit, almost full strength, dark edges) on Home. */
 class HomeBgDrawable(private val ctx: Context) : Drawable() {
-    /** 0 = flat dark; 1 Home, 2 SAMPLE, 3 Instruments: the picture of that page (loaded when first needed) */
+    /** 0 = flat dark; 1 Home, 2 SAMPLE, 3 Instruments, 4 Mixer, 5 Song, 6 Setup: the picture of that page (loaded when first needed) */
     var pic = 0
         set(v) {
             if (field != v) { field = v; invalidateSelf() }
         }
 
-    private val pics = arrayOfNulls<Bitmap>(4)
-    private val tried = BooleanArray(4)
+    private val pics = arrayOfNulls<Bitmap>(7)
+    private val tried = BooleanArray(7)
 
     private fun bitmap(k: Int): Bitmap? {
         if (!tried[k]) {
             tried[k] = true
-            val id = when (k) { 1 -> R.drawable.home_bg; 2 -> R.drawable.bg_sample; 3 -> R.drawable.bg_instr; else -> 0 }
+            val id = when (k) { 1 -> R.drawable.home_bg; 2 -> R.drawable.bg_sample; 3 -> R.drawable.bg_instr
+                4 -> R.drawable.bg_mixer; 5 -> R.drawable.bg_song; 6 -> R.drawable.bg_setup; else -> 0 }
             if (id != 0) pics[k] = try { BitmapFactory.decodeResource(ctx.resources, id) } catch (e: Throwable) { null }
         }
         return pics[k]

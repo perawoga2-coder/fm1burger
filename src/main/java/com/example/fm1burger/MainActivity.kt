@@ -635,12 +635,14 @@ class MainActivity : Activity() {
         else ui.styleOutline(navBtns[1], c, false, 10)
     }
 
-    /** 4.55: which picture a page wears: 1 Home, 2 the SAMPLE pages, 3 the Instruments pages; 0 = flat dark as before */
+    /** 4.56: which picture a page wears: 1 Home, 2 SAMPLE pages, 3 Instruments, 4 Mixer, 5 Song, 6 Setup; 0 = flat dark (pages without a section picture) */
     private fun lookFor(i: Int, sec: Int): Int = when {
         i == TAB_HOME -> 1
-        i == TAB_MIXER -> 0
+        i == TAB_MIXER -> 4
         sec == 1 -> 2
         sec == 2 -> 3
+        sec == 3 -> 5
+        sec == 4 -> 6
         else -> 0
     }
 
@@ -655,11 +657,16 @@ class MainActivity : Activity() {
         pageBar.setBackgroundColor(if (look) HomeLook.BAR else Theme.BG)
         tabScroll.setBackgroundColor(if (look) android.graphics.Color.TRANSPARENT else Theme.BG)
         // 4.55: the pages of the Instruments and SAMPLE sections wear glass panels and the fonts, once each (the SAMPLE page itself did it when it was built)
-        if ((pic == 3 || (pic == 2 && i != TAB_TRACKS)) && skinned.add(i)) HomeLook.skin(this, screens[i].root)
+        if (pic >= 2 && i != TAB_TRACKS && skinned.add(i)) HomeLook.skin(this, screens[i].root)
         if (::homeScreen.isInitialized) {
             if (pic == 1 || pic == 2) styleSampleHome()
             else navBtns[1].typeface = Ui.MEDIUM
-            if (pic == 3) styleNavGlow(2, "#FFB02E", "#FF6A2E", "#05020F")
+            when (pic) {
+                3 -> styleNavGlow(2, "#FFB02E", "#FF6A2E", "#05020F")
+                4 -> styleNavGlow(0, "#7DF9FF", "#9B5CFF", "#05020F")
+                5 -> styleNavGlow(3, "#39FFA0", "#3BE8D0", "#05020F")
+                6 -> styleNavGlow(4, "#7DF9FF", "#5BA8FF", "#05020F")
+            }
         }
     }
 
