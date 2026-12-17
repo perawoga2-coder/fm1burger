@@ -2078,6 +2078,7 @@ class Engine {
             p.rel -= 1f / 441f                             // about 10 ms
             if (p.rel <= 0f) {
                 p.playing = false
+                p.hold = false                             // 4.63: a locked pad let go
                 return 0f
             }
             s *= p.rel

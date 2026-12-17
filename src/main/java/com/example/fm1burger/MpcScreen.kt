@@ -76,6 +76,7 @@ class MpcScreen(private val a: MainActivity) : Screen {
     private val levBtns = ArrayList<Pair<Int, Button>>()
     private val quantBtns = ArrayList<Pair<Int, Button>>()
     private val srcChips = ArrayList<Pair<Int, Button>>()
+    private val locked = BooleanArray(Cfg.PADS)         // 4.63: pads whose red head is locked on
     private lateinit var swingText: TextView
     private var repRun: Runnable? = null
 
@@ -499,7 +500,13 @@ class MpcScreen(private val a: MainActivity) : Screen {
         b.ellipsize = TextUtils.TruncateAt.END
         b.stateListAnimator = null
         var longRun: Runnable? = null
-        b.setOnTouchListener { _, ev ->
+        var onHead = false
+        b.setOnTouchListener { v, ev ->
+            if (ev.actionMasked == MotionEvent.ACTION_DOWN) {
+                onHead = levels == 0 && ev.y < v.height * 0.26f
+                if (onHead) toggleLock(i)
+            }
+            if (onHead) return@setOnTouchListener true        // 4.63: a touch on the red head only locks / unlocks
             when (ev.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     hit(i)
@@ -561,7 +568,23 @@ class MpcScreen(private val a: MainActivity) : Screen {
 
     private fun release(i: Int) {
         val q = targetQ(i)
-        if (e.pads[q].hold) e.padRelease(q)
+        if (e.pads[q].hold && !locked[q]) e.padRelease(q)
+    }
+
+    /** 4.63: the red head of a pad: lock the pad (its sound goes round until the head is touched again) */
+    private fun toggleLock(i: Int) {
+        val q = pi(i)
+        val pd = e.pads[q]
+        if (pd.data == null) { ui.toast("PAD EMPTY"); return }
+        if (!locked[q]) {
+            locked[q] = true
+            pd.hold = true
+            e.padHit(q, 1f)
+        } else {
+            locked[q] = false
+            e.padRelease(q)                                 // (the engine lets go of hold when the fade ends)
+        }
+        paint(i)
     }
 
     /** NOTE REPEAT: while the finger is on the pad, it plays again every 1/4, 1/8, 1/16 or 1/32 of a note at the tempo */
@@ -593,6 +616,7 @@ class MpcScreen(private val a: MainActivity) : Screen {
         if (q !in e.pads.indices) return
         val pd = e.pads[q]
         pd.pitch = 0f; pd.filter = 1f; pd.decay = 1f; pd.hold = false
+        locked[q] = false
         prefs.edit().putFloat("pitch$q", 0f).putFloat("filter$q", 1f).putFloat("decay$q", 1f).putBoolean("hold$q", false).apply()
         if (q == selQ) refreshPadInfo()
     }
@@ -710,7 +734,7 @@ class MpcScreen(private val a: MainActivity) : Screen {
             else -> Theme.alpha(col, 120)
         }
         val g = ui.bg(fill, 14, if (chosen) Color.WHITE else if (empty) Color.argb(120, 255, 255, 255) else col, if (chosen) 3 else 2)
-        pads[i].background = g
+        pads[i].background = android.graphics.drawable.LayerDrawable(arrayOf(g, HeadDrawable(ui.dp(1).toFloat(), locked[q] && levels == 0)))
         pads[i].setTextColor(if (lit) Theme.onColor(col) else if (empty) Theme.DIM else Theme.TEXT)
     }
 
@@ -907,4 +931,19 @@ class MpcScreen(private val a: MainActivity) : Screen {
             if (now - flash[i] >= 140) flash[i] = 0L
         }
     }
+}
+
+/** 4.63: the red head on the top of every pad (bright while the pad is locked) */
+private class HeadDrawable(private val dp: Float, private val on: Boolean) : android.graphics.drawable.Drawable() {
+    private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+    override fun draw(c: android.graphics.Canvas) {
+        val b = bounds
+        paint.color = if (on) Color.rgb(255, 40, 60) else Color.argb(150, 190, 25, 45)
+        val r = android.graphics.RectF(b.left + 8 * dp, b.top + 6 * dp, b.right - 8 * dp, b.top + 6 * dp + (b.height() * 0.2f))
+        c.drawRoundRect(r, 6 * dp, 6 * dp, paint)
+    }
+    override fun setAlpha(a: Int) {}
+    override fun setColorFilter(f: android.graphics.ColorFilter?) {}
+    @Deprecated("Deprecated in Java")
+    override fun getOpacity(): Int = android.graphics.PixelFormat.TRANSLUCENT
 }
