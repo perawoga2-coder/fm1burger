@@ -578,6 +578,16 @@ class Engine {
     }
 
     /** 4.58 SWING: the odd steps of a bar wait this many ticks (6 ticks = one step): 0 .. 3 */
+    /** 4.64 SNIP: while it is 4 / 8 / 16 / 32 the master loops the last 1/4 .. 1/32 of a note (0 = off) */
+    @Volatile var snipDiv = 0
+    private val snipBufL = FloatArray(Cfg.SR * 2)
+    private val snipBufR = FloatArray(Cfg.SR * 2)
+    private var snipW = 0
+    private var snipOn = false
+    private var snipStart = 0
+    private var snipLen = 1
+    private var snipRp = 0
+
     @Volatile var swingTicks = 0
     private var swingWait = 0
     private var swingStep = 0
@@ -1381,6 +1391,29 @@ class Engine {
                     if (cue[CUE_RHYTHM]) { cl += gR * 0.9f; cr += gR * 0.55f }
                     if (cue[CUE_RIFF]) { cl += gF * 0.55f; cr += gF * 0.9f }
                     if (cue[CUE_SONG]) { cl += bank.outL * gRest; cr += bank.outR * gRest }
+                }
+                // 4.64 SNIP: the mix of the last note-part goes round while the SNIP button is held
+                val sd = snipDiv
+                val sn = snipBufL.size
+                if (sd > 0) {
+                    if (!snipOn) {
+                        snipOn = true
+                        snipLen = (60.0 / bpmNow * 4.0 / sd * Cfg.SR).toInt().coerceIn(256, sn - 1)
+                        snipStart = ((snipW - snipLen) % sn + sn) % sn
+                        snipRp = 0
+                    }
+                    val si = (snipStart + snipRp) % sn
+                    val edge = min(1f, min(snipRp, snipLen - 1 - snipRp) / 48f)
+                    l = snipBufL[si] * edge
+                    r = snipBufR[si] * edge
+                    snipRp++
+                    if (snipRp >= snipLen) snipRp = 0
+                } else {
+                    snipOn = false
+                    snipBufL[snipW] = l
+                    snipBufR[snipW] = r
+                    snipW++
+                    if (snipW >= sn) snipW = 0
                 }
                 // save l/r before preview and keys for the recording buses
                 val mixL = l                       // everything except preview and keys

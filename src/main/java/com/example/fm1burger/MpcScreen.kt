@@ -811,6 +811,19 @@ class MpcScreen(private val a: MainActivity) : Screen {
             row.addView(b, lp(ui.dp(46), ui.dp(34), 0f, 3))
         }
         row.addView(View(a), lp(ui.dp(14), 1))
+        row.addView(label("SNIP"))
+        for (dv in intArrayOf(4, 8, 16, 32)) {
+            val b = mb("1/$dv", REDD) {}
+            b.setOnTouchListener { v, ev ->
+                when (ev.actionMasked) {
+                    MotionEvent.ACTION_DOWN -> { e.snipDiv = dv; paintBtn(b, REDD, true) }
+                    MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> { e.snipDiv = 0; paintBtn(b, REDD, false) }
+                }
+                true
+            }
+            row.addView(b, lp(ui.dp(46), ui.dp(34), 0f, 3))
+        }
+        row.addView(View(a), lp(ui.dp(14), 1))
         row.addView(label("16 LEVELS"))
         for ((k, name) in listOf(Pair(1, "PITCH"), Pair(2, "VEL"))) {
             val b = mb(name, VIOLET) { setLevels(k) }
