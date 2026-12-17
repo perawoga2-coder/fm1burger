@@ -328,11 +328,15 @@ class HomeScreen(private val a: MainActivity) : Screen {
         barRow.addView(followBtn, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, ui.dp(32)).also { it.marginStart = ui.dp(6) })
         // 4.59: a button on Home that opens the MPC page
         val mpcBtn = ui.button("MPC") { a.showTab(MainActivity.TAB_MPC) }
-        mpcBtn.textSize = 12f
+        val mpcCol = android.graphics.Color.parseColor("#FF3D8B")          // 4.65: big, colored, easy to find
+        mpcBtn.background = ui.touchBg(ui.chamfer(mpcCol, 8), 12, 8)
+        mpcBtn.setTextColor(Theme.onColor(mpcCol))
+        mpcBtn.textSize = 20f
         mpcBtn.typeface = HomeLook.orbitron(a, true)
         mpcBtn.minHeight = 0
         mpcBtn.minimumHeight = 0
-        barRow.addView(mpcBtn, LinearLayout.LayoutParams(ui.dp(56), ui.dp(32)).also { it.marginStart = ui.dp(10) })
+        mpcBtn.setPadding(0, 0, 0, 0)
+        barRow.addView(mpcBtn, LinearLayout.LayoutParams(ui.dp(96), ui.dp(44)).also { it.marginStart = ui.dp(12) })
         barRow.setPadding(ui.dp(4), 0, 0, ui.dp(6))
         barRow.setPadding(ui.dp(14), ui.dp(6), 0, ui.dp(4))
         body.addView(barRow, ui.fullWidth(0))
