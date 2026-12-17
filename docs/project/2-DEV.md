@@ -2,6 +2,13 @@
 > แฟ้มที่อ่านบ่อยที่สุด อัปเดตท้ายทุกรอบงาน ของที่เสร็จ+เจ้าของลองแล้ว → เสนอย้ายไป 1-CORE (รอ "โอเค")
 
 ## รุ่นล่าสุด
+- 4.58-pro (versionCode 176): ฟังก์ชัน MPC ที่วางรอไว้ใน 4.57 ทำงานจริงในเอนจิน (เจ้าของสั่ง "ที่เหลือด้วย" + HOLD)
+  - Model.kt PadVoice: pitch (-12..+12 ครึ่งเสียง) / filter (1 = เปิด) / decay (1 = ทั้งเสียง) / hold / reqSemis / relReq + สถานะเธรดเสียง (fpos, env, lp ...) + reset()
+  - Engine.renderPad เขียนใหม่: อ่านด้วย fpos ตามอัตรา 2^(pitch/12) (interpolate เส้นตรง), low-pass 1 โพล (80 Hz..18 kHz), ซองเสียงลดลงแบบเอ็กซ์โปเนนเชียล (decay), HOLD = วนเสียงเมื่อค้างแพด และเฟดออก ~10 ms เมื่อปล่อย; ค่าเริ่มต้น (0, 1, 1, ไม่ hold) ให้เสียงเดิมเหมือนเดิมทุกตัวอย่าง
+  - Engine.padHit(i, vel, semis) / padRelease(i) / quantStep(mode) / swingTicks: SWING = ขั้นคี่ในห้องช้าไป 0..3 tick (50/58/67/75%) โดยเลื่อนเฉพาะการ "เล่นโน้ต" (stepTrigger) ของขั้นคี่ใน onTick; เส้นนับห้อง/พาร์ต/คล็อก MIDI (F8) ไม่ถูกแตะ; ไม่ใช้ตอน PREPARE
+  - MpcScreen: แถบเลื่อน VOL/PITCH/FILTER/DECAY ต่อแพด (เก็บใน prefs "mpc" ต่อแพด), HOLD ต่อแพด, NOTE REPEAT 1/4..1/32 (Handler ในเธรด UI ตามเทมโป ขณะนิ้วค้าง; จังหวะอาจเหลื่อมไม่กี่ ms), 16 LEVELS PITCH (-7..+8 ครึ่งเสียง) / VEL (1/16..16/16) เล่นเสียงของแพดที่เลือกไว้ตอนเปิดโหมด, SWING (4 ระดับ), QUANTIZE (REC TAPS ลงขั้นที่ใกล้สุด: 1/8 = ขั้นคู่, 1/16 = ขั้น, 1/32 = เท่า OFF เพราะขั้นเป็น 1/16)
+  - ตอน NOTE REPEAT หรือ 16 LEVELS เปิด กดแพดค้างไม่เปิด Maker Bank
+  - ไม่แตะ USB/คล็อก/MidiLink; ยังไม่ได้ลองบนแท็บเล็ต; ตรวจด้วยบิลด์ GitHub เท่านั้น
 - 4.57-pro (versionCode 175): เจ้าของสั่งทำหน้า MPC ใหม่เป็น "เครื่องเดียว" (ภาพตัวอย่าง MpcE ในแคนวาส Burger Home cyberpunk, เจ้าของ "โอเค" แล้ว) แบ่งสองรุ่น: 4.57 = หน้าตา + วงจรแซมใช้ได้จริง, 4.58 = ฟังก์ชันเอนจินใหม่
   - Machine.kt (ใหม่): MachineDrawable = สติกเกอร์ภาพ bg_instr คลุมทั้งเครื่อง มุมมน ขอบเงา สกรู 4 ตัว
   - MpcScreen.kt เขียนใหม่: แถบตัดแซมบนสุด (แทร็กแซม a.sel: คลื่นเสียง ลากเส้นส้มหัว/ท้ายได้ เว้นขอบ 26dp, LOAD, CLEAR, EDIT, TO PAD, PLAY/STOP/REC ปุ่มใหญ่ทึบ, LOOP + 1 1/2 1/4 1/8, REV, NORM), ซ้าย = โลโก้ (logo_burger.png ธงสาดสีขาว BURGER แดง) + จอ LCD + แบงก์ A/B + P + REC TAPS + DRUM STEPS + ชุด ROCK/ELEC/MAKER, กลาง = แพด 4x4 (32 แพด A/B), ขวา = แถบเลื่อน (VOL ใช้ได้จริงต่อแพด; PITCH/FILTER/DECAY จาง กดแล้วขึ้น SOON), ล่าง = NOTE REPEAT / 16 LEVELS / SWING / QUANTIZE (วางไว้ จาง รอ 4.58)

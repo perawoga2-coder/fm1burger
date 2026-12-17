@@ -560,8 +560,46 @@ class Engine {
         }
     }
 
-    fun padHit(i: Int, vel: Float) {
-        if (i in pads.indices) { pads[i].req = vel.coerceIn(0.05f, 1f); Live.touch() }
+    fun padHit(i: Int, vel: Float) = padHit(i, vel, 0)
+
+    /** 4.58: a hit at [semis] semitones from the pad's own pitch (16 LEVELS: PITCH) */
+    fun padHit(i: Int, vel: Float, semis: Int) {
+        if (i in pads.indices) {
+            pads[i].reqSemis = semis.coerceIn(-36, 36)
+            pads[i].relReq = false
+            pads[i].req = vel.coerceIn(0.05f, 1f)
+            Live.touch()
+        }
+    }
+
+    /** 4.58: the pad is let go (HOLD pads fade out) */
+    fun padRelease(i: Int) {
+        if (i in pads.indices) pads[i].relReq = true
+    }
+
+    /** 4.58 SWING: the odd steps of a bar wait this many ticks (6 ticks = one step): 0 .. 3 */
+    @Volatile var swingTicks = 0
+    private var swingWait = 0
+    private var swingStep = 0
+
+    /**
+     * 4.58: the step a tap lands on while recording. [mode]: 0 = the step playing now; 1 = the nearest 1/8 (an even step);
+     * 2 = the nearest step (1/16); 3 = 1/32 (the steps are 1/16: the step playing now).
+     */
+    fun quantStep(mode: Int): Int {
+        val s = curStep
+        if (s < 0) return s
+        val ph = ((tickCount + 5L) % 6L).toInt()          // ticks since the step began (0 .. 5)
+        return when (mode) {
+            2 -> if (ph >= 3) Pat.nextStep(s) else s
+            1 -> {
+                val odd = s % 2 == 1
+                val base = if (odd) s - 1 else s
+                val pos = (if (odd) 6 else 0) + ph
+                if (pos >= 6) Pat.nextStep(Pat.nextStep(base)) else base
+            }
+            else -> s
+        }
     }
 
     // ---------------- 3.19 RESAMPLE: the app's own mix into memory (SAMPLING's REC, source "the app") ----------------
@@ -1636,19 +1674,31 @@ class Engine {
 
     private fun padRequest(p: PadVoice) {
         val q = p.req
-        if (q == 0f) return
+        if (q == 0f) {
+            if (p.relReq) {
+                p.relReq = false
+                if (p.playing && p.hold) p.releasing = true
+            }
+            return
+        }
         p.req = 0f
+        p.relReq = false
         if (q < 0f) {
             p.playing = false
         } else {
             p.gain = q
-            p.pos = 0
+            p.hitSemis = p.reqSemis
+            p.reset()
             p.playing = p.data != null
         }
     }
 
     private fun onTick(frame: Int, t0: Long) {
-        if (!playing) return
+        if (!playing) { swingWait = 0; return }
+        if (swingWait > 0) {                               // 4.58 SWING: a late step comes now
+            swingWait--
+            if (swingWait == 0) stepTrigger(swingStep)
+        }
         beatPos = tickCount / 24.0
         val prep = prepare >= 0
         if (!follow && sendClock && !prep) {
@@ -1701,7 +1751,12 @@ class Engine {
             patCount++
             curStep = s
             auto.step(s, true)
-            stepTrigger(s)
+            if (swingTicks > 0 && b % 2 == 1 && !prep) {
+                swingStep = s                              // 4.58 SWING: the odd steps of the bar play a few ticks late
+                swingWait = swingTicks
+            } else {
+                stepTrigger(s)
+            }
         }
         tickCount++
     }
@@ -1728,7 +1783,8 @@ class Engine {
         for (p in pads) {
             if (p.on[s] && p.data != null) {
                 p.gain = p.lvl[s]
-                p.pos = 0
+                p.hitSemis = 0
+                p.reset()
                 p.playing = true
             }
         }
@@ -1756,7 +1812,8 @@ class Engine {
             PREP_PADS -> for (p in pads) {
                 if (p.on[s] && p.data != null) {
                     p.gain = p.lvl[s]
-                    p.pos = 0
+                    p.hitSemis = 0
+                    p.reset()
                     p.playing = true
                 }
             }
@@ -1971,13 +2028,61 @@ class Engine {
     private fun renderPad(p: PadVoice): Float {
         if (!p.playing) return 0f
         val d = p.data
-        if (d == null || p.pos >= d.size) {
+        if (d == null || d.isEmpty()) {
             p.playing = false
             return 0f
         }
-        val s = d[p.pos] * p.gain
-        p.pos++
-        return s
+        var ip = p.fpos.toInt()
+        if (ip >= d.size) {
+            if (p.hold && !p.releasing) {
+                p.fpos -= d.size.toDouble()               // HOLD: the sound goes round while the pad is held
+                ip = p.fpos.toInt()
+                if (ip >= d.size || ip < 0) { p.fpos = 0.0; ip = 0 }
+            } else {
+                p.playing = false
+                return 0f
+            }
+        }
+        val fr = (p.fpos - ip).toFloat()
+        val a0 = d[ip]
+        val a1 = if (ip + 1 < d.size) d[ip + 1] else 0f
+        var s = a0 + (a1 - a0) * fr
+        val ps = p.pitch + p.hitSemis
+        if (ps != p.cPitch) { p.cPitch = ps; p.rate = 2.0.pow(ps / 12.0) }
+        p.fpos += p.rate
+        val f = p.filter
+        if (f < 0.999f) {
+            if (f != p.cFilter) {
+                p.cFilter = f
+                val fc = 80.0 * Math.pow(18000.0 / 80.0, f.toDouble())
+                p.fk = (1.0 - Math.exp(-2.0 * Math.PI * fc / Cfg.SR)).toFloat()
+            }
+            p.lp += p.fk * (s - p.lp)
+            s = p.lp
+        }
+        val dc = p.decay
+        if (dc < 0.999f) {
+            if (dc != p.cDecay) {
+                p.cDecay = dc
+                val tau = 0.03 * Math.pow(100.0, dc.toDouble())
+                p.dMul = Math.exp(-1.0 / (tau * Cfg.SR)).toFloat()
+            }
+            p.env *= p.dMul
+            if (p.env < 0.0005f) {
+                p.playing = false
+                return 0f
+            }
+            s *= p.env
+        }
+        if (p.releasing) {
+            p.rel -= 1f / 441f                             // about 10 ms
+            if (p.rel <= 0f) {
+                p.playing = false
+                return 0f
+            }
+            s *= p.rel
+        }
+        return s * p.gain
     }
 
     private fun softClip(x: Float): Float {

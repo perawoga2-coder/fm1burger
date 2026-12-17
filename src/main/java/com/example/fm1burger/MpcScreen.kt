@@ -5,6 +5,7 @@ import android.app.AlertDialog
 import android.graphics.Color
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.text.TextUtils
 import android.view.Gravity
 import android.view.MotionEvent
@@ -22,8 +23,8 @@ import android.widget.TextView
  *  - on top: the sample strip (the SAMPLE page's cutting on a Sam Track: waveform with trim lines you drag, LOAD, CLEAR,
  *    EDIT, TO PAD, PLAY / STOP / REC, LOOP and its lengths, REV, NORM);
  *  - the middle: the 4 x 4 pads (32 pads in banks A and B, all empty at first), the LCD, and the faders on the pad
- *    (VOL works; PITCH, FILTER and DECAY wait for the next version);
- *  - the bottom: NOTE REPEAT, 16 LEVELS, SWING, QUANTIZE (placed, waiting for the next version).
+ *    (VOL, PITCH, FILTER, DECAY: 4.58);
+ *  - the bottom (4.58): NOTE REPEAT, 16 LEVELS, SWING, QUANTIZE and HOLD, all working.
  * Hold a pad: the Maker Bank opens, tap a sound to hear it, TAKE puts it on the pad. EDIT carries the pad's sound to the
  * SAMPLE page (effects and all); TAKE there brings the result back to the same pad.
  */
@@ -58,7 +59,25 @@ class MpcScreen(private val a: MainActivity) : Screen {
     // the faders on the selected pad
     private val volFader = FaderView(a)
     private val volText = TextView(a)
-    private var lastSoon = 0L
+    private val pitchFader = FaderView(a)
+    private val pitchText = TextView(a)
+    private val filterFader = FaderView(a)
+    private val filterText = TextView(a)
+    private val decayFader = FaderView(a)
+    private val decayText = TextView(a)
+
+    // 4.58: the MPC functions
+    private val prefs = a.getSharedPreferences("mpc", 0)
+    private var noteRep = 0                 // 0 off, else 4 / 8 / 16 / 32 (1/4 .. 1/32)
+    private var levels = 0                  // 0 off, 1 PITCH, 2 VEL
+    private var levelQ = 0                  // the pad the 16 LEVELS play
+    private var quantMode = prefs.getInt("quant", 0)     // 0 OFF, 1 = 1/8, 2 = 1/16, 3 = 1/32
+    private val repBtns = ArrayList<Pair<Int, Button>>()
+    private val levBtns = ArrayList<Pair<Int, Button>>()
+    private val quantBtns = ArrayList<Pair<Int, Button>>()
+    private lateinit var holdBtn: Button
+    private lateinit var swingText: TextView
+    private var repRun: Runnable? = null
 
     // pad colours: one per row of four, like the coloured pads of a hardware sampler
     private val rowColors = intArrayOf(Theme.RED, Theme.ACCENT, Theme.YELLOW, Theme.TEAL)
@@ -98,21 +117,6 @@ class MpcScreen(private val a: MainActivity) : Screen {
         b.setTextColor(if (filled) INK else color)
     }
 
-    /** a button that waits for the next version: dim, and it only says so */
-    private fun soonBtn(label: String, color: Int): Button {
-        val b = mb(label, color) { soon() }
-        b.alpha = 0.45f
-        return b
-    }
-
-    private fun soon() {
-        val now = System.currentTimeMillis()
-        if (now - lastSoon > 1500) {
-            lastSoon = now
-            ui.toast("SOON")
-        }
-    }
-
     private fun label(s: String): TextView {
         val tv = TextView(a)
         tv.text = s
@@ -125,6 +129,15 @@ class MpcScreen(private val a: MainActivity) : Screen {
     }
 
     init {
+        // 4.58: what the faders and HOLD were left at (per pad) and the swing
+        for (q in e.pads.indices) {
+            val pd = e.pads[q]
+            pd.pitch = prefs.getFloat("pitch$q", 0f)
+            pd.filter = prefs.getFloat("filter$q", 1f)
+            pd.decay = prefs.getFloat("decay$q", 1f)
+            pd.hold = prefs.getBoolean("hold$q", false)
+        }
+        e.swingTicks = prefs.getInt("swing", 0).coerceIn(0, 3)
         root.isFillViewport = true
         machine.orientation = LinearLayout.VERTICAL
         machine.background = MachineDrawable(a)
@@ -477,13 +490,18 @@ class MpcScreen(private val a: MainActivity) : Screen {
             when (ev.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     hit(i)
-                    val r = Runnable { choose(i) }
-                    longRun = r
-                    main.postDelayed(r, 650)
+                    startRepeat(i)
+                    if (noteRep == 0 && levels == 0) {          // (with NOTE REPEAT or 16 LEVELS on, a hold does not open the Maker Bank)
+                        val r = Runnable { choose(i) }
+                        longRun = r
+                        main.postDelayed(r, 650)
+                    }
                 }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                     longRun?.let { main.removeCallbacks(it) }
                     longRun = null
+                    stopRepeat()
+                    release(i)
                 }
             }
             true
@@ -491,26 +509,69 @@ class MpcScreen(private val a: MainActivity) : Screen {
         return b
     }
 
-    private fun hit(i: Int) {
-        val q = pi(i)
-        val was = selQ
-        selQ = q
-        e.padHit(q, 1f)
+    /** the pad a touch of grid pad [i] plays: itself, or (16 LEVELS) the pad chosen when it was switched on */
+    private fun targetQ(i: Int): Int = if (levels != 0) levelQ else pi(i)
+
+    /** one sound of grid pad [i]: normal, or one of the 16 LEVELS (a pitch or a velocity), and a tap into the drum steps while recording */
+    private fun play(i: Int) {
+        val q = targetQ(i)
+        var vel = 1f
+        var semis = 0
+        if (levels == 1) semis = i - 7
+        else if (levels == 2) vel = (i + 1) / 16f
+        e.padHit(q, vel, semis)
         flash[i] = System.currentTimeMillis()
-        if (was != q) {
-            for (k in 0 until Cfg.PAD_BANK) if (pi(k) == was) paint(k)
-            refreshPadInfo()
-        }
         paint(i)
         if (recTaps && e.playing && !e.paused) {
-            // to the nearest step: a tap a little before the step lands on it
-            val s = e.curStep
+            // the step a tap lands on: the one playing, or (QUANTIZE) the nearest
+            val s = e.quantStep(quantMode)
             if (s in 0 until Cfg.STEPS) {
                 val p = e.pads[q]
                 p.on[s] = true
-                p.lvl[s] = 1f
+                p.lvl[s] = vel
             }
         }
+    }
+
+    private fun hit(i: Int) {
+        if (levels == 0) {
+            val q = pi(i)
+            val was = selQ
+            selQ = q
+            if (was != q) {
+                for (k in 0 until Cfg.PAD_BANK) if (pi(k) == was) paint(k)
+                refreshPadInfo()
+            }
+        }
+        play(i)
+    }
+
+    private fun release(i: Int) {
+        val q = targetQ(i)
+        if (e.pads[q].hold) e.padRelease(q)
+    }
+
+    /** NOTE REPEAT: while the finger is on the pad, it plays again every 1/4, 1/8, 1/16 or 1/32 of a note at the tempo */
+    private fun startRepeat(i: Int) {
+        stopRepeat()
+        if (noteRep <= 0) return
+        val ms = 60000.0 / e.bpmF * 4.0 / noteRep
+        val t0 = SystemClock.uptimeMillis()
+        var n = 1
+        val r = object : Runnable {
+            override fun run() {
+                play(i)
+                n++
+                main.postAtTime(this, t0 + (ms * n).toLong())
+            }
+        }
+        repRun = r
+        main.postAtTime(r, t0 + ms.toLong())
+    }
+
+    private fun stopRepeat() {
+        repRun?.let { main.removeCallbacks(it) }
+        repRun = null
     }
 
     /** hold a pad: the Maker Bank opens; tap a sound to hear it, TAKE puts it on the pad */
@@ -606,8 +667,8 @@ class MpcScreen(private val a: MainActivity) : Screen {
         val p = e.pads[q]
         val col = rowColors[i / 4]
         val lit = System.currentTimeMillis() - flash[i] < 140
-        val empty = p.name.isEmpty()
-        val chosen = q == selQ
+        val empty = (if (levels != 0) e.pads[levelQ] else p).name.isEmpty()
+        val chosen = levels == 0 && q == selQ
         val fill = when {
             lit -> col
             empty -> Color.argb(230, 16, 12, 34)
@@ -624,25 +685,34 @@ class MpcScreen(private val a: MainActivity) : Screen {
         val row = LinearLayout(a)
         row.orientation = LinearLayout.HORIZONTAL
         row.addView(faderColumn("VOL", GREENN, volFader, volText), lp(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f))
+        row.addView(faderColumn("PITCH", CYAN, pitchFader, pitchText), lp(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f))
+        row.addView(faderColumn("FILTER", ORANGE, filterFader, filterText), lp(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f))
+        row.addView(faderColumn("DECAY", MAGENTA, decayFader, decayText), lp(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f))
         volFader.onChange = { v ->
             e.pads[selQ].volume = v
             volText.text = "${(v * 100f).toInt()}"
         }
-        for ((name, col, start) in listOf(Triple("PITCH", CYAN, 0.5f), Triple("FILTER", ORANGE, 0.64f), Triple("DECAY", MAGENTA, 0.32f))) {
-            val f = FaderView(a)
-            val tv = TextView(a)
-            f.value = start
-            f.onChange = { _ ->
-                f.value = start
-                soon()
-            }
-            val colm = faderColumn(name, col, f, tv)
-            colm.alpha = 0.45f
-            tv.text = "${(start * 100f).toInt()}"
-            row.addView(colm, lp(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f))
+        pitchFader.onChange = { v ->
+            val st = Math.round((v - 0.5f) * 24f)               // whole semitones, -12 .. +12 (the middle is no change)
+            pitchFader.value = st / 24f + 0.5f
+            e.pads[selQ].pitch = st.toFloat()
+            prefs.edit().putFloat("pitch$selQ", st.toFloat()).apply()
+            pitchText.text = pitchLabel(st.toFloat())
+        }
+        filterFader.onChange = { v ->
+            e.pads[selQ].filter = v
+            prefs.edit().putFloat("filter$selQ", v).apply()
+            filterText.text = "${(v * 100f).toInt()}"
+        }
+        decayFader.onChange = { v ->
+            e.pads[selQ].decay = v
+            prefs.edit().putFloat("decay$selQ", v).apply()
+            decayText.text = "${(v * 100f).toInt()}"
         }
         return row
     }
+
+    private fun pitchLabel(st: Float): String = if (st > 0f) "+${st.toInt()}" else "${st.toInt()}"
 
     private fun faderColumn(name: String, color: Int, f: FaderView, valueText: TextView): LinearLayout {
         val c = LinearLayout(a)
@@ -676,24 +746,86 @@ class MpcScreen(private val a: MainActivity) : Screen {
         row.gravity = Gravity.CENTER_VERTICAL
         row.setPadding(ui.dp(12), ui.dp(6), ui.dp(12), ui.dp(6))
         row.addView(label("NOTE REPEAT"))
-        for (s in arrayOf("1/4", "1/8", "1/16", "1/32")) row.addView(soonBtn(s, CYAN), lp(ui.dp(46), ui.dp(34), 0f, 3))
+        for (dv in intArrayOf(4, 8, 16, 32)) {
+            val b = mb("1/$dv", CYAN) { setRepeat(dv) }
+            repBtns.add(Pair(dv, b))
+            row.addView(b, lp(ui.dp(46), ui.dp(34), 0f, 3))
+        }
         row.addView(View(a), lp(ui.dp(14), 1))
         row.addView(label("16 LEVELS"))
-        for (s in arrayOf("PITCH", "VEL")) row.addView(soonBtn(s, VIOLET), lp(ui.dp(60), ui.dp(34), 0f, 3))
+        for ((k, name) in listOf(Pair(1, "PITCH"), Pair(2, "VEL"))) {
+            val b = mb(name, VIOLET) { setLevels(k) }
+            levBtns.add(Pair(k, b))
+            row.addView(b, lp(ui.dp(60), ui.dp(34), 0f, 3))
+        }
         row.addView(View(a), lp(ui.dp(14), 1))
         row.addView(label("SWING"))
         val sw = SeekBar(a)
-        sw.max = 100
-        sw.progress = 50
-        sw.isEnabled = false
-        sw.alpha = 0.45f
+        sw.max = 3
+        sw.progress = e.swingTicks
+        sw.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(s: SeekBar?, p: Int, fromUser: Boolean) {
+                e.swingTicks = p
+                swingText.text = swingLabel(p)
+                if (fromUser) prefs.edit().putInt("swing", p).apply()
+            }
+            override fun onStartTrackingTouch(s: SeekBar?) {}
+            override fun onStopTrackingTouch(s: SeekBar?) {}
+        })
         row.addView(sw, lp(ui.dp(140), LinearLayout.LayoutParams.WRAP_CONTENT))
-        row.addView(View(a), lp(ui.dp(14), 1))
+        swingText = TextView(a)
+        swingText.typeface = HomeLook.mono(a)
+        swingText.textSize = 13f
+        swingText.setTextColor(MAGENTA)
+        swingText.text = swingLabel(e.swingTicks)
+        row.addView(swingText, lp(ui.dp(40), LinearLayout.LayoutParams.WRAP_CONTENT))
+        row.addView(View(a), lp(ui.dp(10), 1))
         row.addView(label("QUANTIZE"))
-        for (s in arrayOf("OFF", "1/8", "1/16", "1/32")) row.addView(soonBtn(s, ORANGE), lp(ui.dp(46), ui.dp(34), 0f, 3))
+        for ((k, name) in listOf(Pair(0, "OFF"), Pair(1, "1/8"), Pair(2, "1/16"), Pair(3, "1/32"))) {
+            val b = mb(name, ORANGE) { setQuant(k) }
+            quantBtns.add(Pair(k, b))
+            row.addView(b, lp(ui.dp(46), ui.dp(34), 0f, 3))
+        }
+        row.addView(View(a), lp(ui.dp(14), 1))
+        holdBtn = mb("HOLD", GREENN) { toggleHold() }
+        row.addView(holdBtn, lp(ui.dp(60), ui.dp(34), 0f, 3))
         scroll.addView(row)
-        // a tap anywhere on the waiting controls says SOON
         return scroll
+    }
+
+    /** the swing as the share of a step pair the first step takes: 50 % = straight (3 ticks late = 75 %) */
+    private fun swingLabel(ticks: Int): String = "${50 + ticks * 25 / 3}%"
+
+    private fun setRepeat(dv: Int) {
+        noteRep = if (noteRep == dv) 0 else dv
+        paintModes()
+    }
+
+    private fun setLevels(k: Int) {
+        levels = if (levels == k) 0 else k
+        if (levels != 0) levelQ = selQ
+        paintModes()
+        onShow()
+    }
+
+    private fun setQuant(k: Int) {
+        quantMode = k
+        prefs.edit().putInt("quant", k).apply()
+        paintModes()
+    }
+
+    private fun toggleHold() {
+        val pd = e.pads[selQ]
+        pd.hold = !pd.hold
+        prefs.edit().putBoolean("hold$selQ", pd.hold).apply()
+        paintModes()
+    }
+
+    private fun paintModes() {
+        for ((dv, b) in repBtns) paintBtn(b, CYAN, noteRep == dv)
+        for ((k, b) in levBtns) paintBtn(b, VIOLET, levels == k)
+        for ((k, b) in quantBtns) paintBtn(b, ORANGE, quantMode == k)
+        paintBtn(holdBtn, GREENN, e.pads[selQ].hold)
     }
 
     // ---------------- the page ----------------
@@ -703,8 +835,16 @@ class MpcScreen(private val a: MainActivity) : Screen {
         val n = e.pads[q].name.removeSuffix(".wav").removePrefix("Drum_").replace('_', ' ')
         lcd.text = "BANK ${'A' + q / Cfg.PAD_BANK}\nPAD ${Cfg.padName(q)}\n" + (if (n.isEmpty()) "EMPTY" else n.uppercase()) +
             "\nVOL ${(e.pads[q].volume * 100f).toInt()}"
-        if (!volFader.touching) volFader.value = e.pads[q].volume
-        volText.text = "${(e.pads[q].volume * 100f).toInt()}"
+        val pd = e.pads[q]
+        if (!volFader.touching) volFader.value = pd.volume
+        volText.text = "${(pd.volume * 100f).toInt()}"
+        if (!pitchFader.touching) pitchFader.value = pd.pitch / 24f + 0.5f
+        pitchText.text = pitchLabel(pd.pitch)
+        if (!filterFader.touching) filterFader.value = pd.filter
+        filterText.text = "${(pd.filter * 100f).toInt()}"
+        if (!decayFader.touching) decayFader.value = pd.decay
+        decayText.text = "${(pd.decay * 100f).toInt()}"
+        if (::holdBtn.isInitialized) paintBtn(holdBtn, GREENN, pd.hold)
     }
 
     override fun onShow() {
@@ -714,11 +854,16 @@ class MpcScreen(private val a: MainActivity) : Screen {
         for (i in 0 until Cfg.PAD_BANK) {
             val q = pi(i)
             val n = e.pads[q].name.removeSuffix(".wav").removePrefix("Drum_").replace('_', ' ')
-            pads[i].text = "${i + 1}\n" + n.uppercase()
+            pads[i].text = when (levels) {
+                1 -> pitchLabel((i - 7).toFloat())
+                2 -> "${(i + 1) * 100 / 16}%"
+                else -> "${i + 1}\n" + n.uppercase()
+            }
             paint(i)
         }
         refreshPadInfo()
         refreshStrip()
+        paintModes()
     }
 
     override fun onTick() {

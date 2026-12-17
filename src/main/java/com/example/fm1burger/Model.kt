@@ -212,6 +212,31 @@ class PadVoice {
     // volume and mute of this drum row
     @Volatile var volume = 1f
     @Volatile var mute = false
+
+    // ---- 4.58: the MPC page's controls on this pad ----
+    @Volatile var pitch = 0f              // semitones, -12 .. +12
+    @Volatile var filter = 1f             // 1 = open, lower = a low-pass cutting the highs
+    @Volatile var decay = 1f              // 1 = the whole sound, lower = it dies away sooner
+    @Volatile var hold = false            // the sound goes on (loops) while the pad is held, and fades when it is let go
+    @Volatile var reqSemis = 0            // the next hit's own pitch (16 LEVELS: PITCH)
+    @Volatile var relReq = false          // the pad was let go
+    var hitSemis = 0                      // (audio thread) the pitch of the hit that plays
+    var fpos = 0.0                        // (audio thread) the read position (it moves by the pitch rate)
+    var env = 1f
+    var rel = 1f
+    var releasing = false
+    var lp = 0f
+    var cPitch = Float.NaN
+    var rate = 1.0
+    var cFilter = -1f
+    var fk = 1f
+    var cDecay = -1f
+    var dMul = 1f
+
+    /** (audio thread) a new hit starts from the top */
+    fun reset() {
+        pos = 0; fpos = 0.0; env = 1f; rel = 1f; releasing = false; lp = 0f
+    }
 }
 
 /** 3.33: when a note was last played by hand (pads, keys, keyboard): heavy background work waits a little after it. */
