@@ -1,114 +1,483 @@
 package com.example.fm1burger
 
 import android.annotation.SuppressLint
+import android.app.AlertDialog
+import android.graphics.Color
 import android.os.Handler
 import android.os.Looper
 import android.text.TextUtils
 import android.view.Gravity
 import android.view.MotionEvent
+import android.view.View
 import android.widget.Button
+import android.widget.HorizontalScrollView
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
+import android.widget.SeekBar
+import android.widget.TextView
 
 /**
- * MPC (3.16): 16 big pads, < > for the 2 banks (A and B, 32 sounds). A pad plays the moment it is touched.
- * Long press a pad to choose its sound from anywhere: the Maker Bank, this device's files, a sampler track,
- * the built-in kits. REC TAPS writes what you play into the drum sequencer while it plays.
- * The pads are the same 32 sounds as the drum sequencer's rows.
+ * MPC, 4.57: one machine. The studio picture is the sticker over the whole case (rounded corners, shadowed edges).
+ *  - on top: the sample strip (the SAMPLE page's cutting on a Sam Track: waveform with trim lines you drag, LOAD, CLEAR,
+ *    EDIT, TO PAD, PLAY / STOP / REC, LOOP and its lengths, REV, NORM);
+ *  - the middle: the 4 x 4 pads (32 pads in banks A and B, all empty at first), the LCD, and the faders on the pad
+ *    (VOL works; PITCH, FILTER and DECAY wait for the next version);
+ *  - the bottom: NOTE REPEAT, 16 LEVELS, SWING, QUANTIZE (placed, waiting for the next version).
+ * Hold a pad: the Maker Bank opens, tap a sound to hear it, TAKE puts it on the pad. EDIT carries the pad's sound to the
+ * SAMPLE page (effects and all); TAKE there brings the result back to the same pad.
  */
 class MpcScreen(private val a: MainActivity) : Screen {
 
     private val ui = a.ui
     private val e = a.engine
     override val root = ScrollView(a)
-    private val content = ui.col()
+    private val machine = LinearLayout(a)
     private val pads = ArrayList<Button>()
     private val flash = LongArray(Cfg.PAD_BANK)
     private var bank = 0
-    private lateinit var bankText: Button
+    private var selQ = 0
+    private lateinit var bankA: Button
+    private lateinit var bankB: Button
     private lateinit var recBtn: Button
+    private lateinit var recPad: Button
+    private lateinit var lcd: TextView
     private var recTaps = false
     private val main = Handler(Looper.getMainLooper())
     private val prep = PrepareBar(a, false) { Engine.PREP_PADS }
 
+    // the sample strip
+    private val wave = WaveformView(a)
+    private val nameText = TextView(a)
+    private lateinit var loopBtn: Button
+    private lateinit var revBtn: Button
+    private val microBtns = ArrayList<Pair<Int, Button>>()
+    private var lastData: FloatArray? = null
+    private var lastSel = -1
+
+    // the faders on the selected pad
+    private val volFader = FaderView(a)
+    private val volText = TextView(a)
+    private var lastSoon = 0L
+
     // pad colours: one per row of four, like the coloured pads of a hardware sampler
     private val rowColors = intArrayOf(Theme.RED, Theme.ACCENT, Theme.YELLOW, Theme.TEAL)
 
+    private val ORANGE = Color.parseColor("#FFB02E")
+    private val CYAN = Color.parseColor("#7DF9FF")
+    private val GREENN = Color.parseColor("#39FFA0")
+    private val REDD = Color.parseColor("#FF3050")
+    private val VIOLET = Color.parseColor("#B88CFF")
+    private val MAGENTA = Color.parseColor("#FF3CC8")
+    private val INK = Color.parseColor("#05020F")
+
     private fun pi(i: Int) = bank * Cfg.PAD_BANK + i
+    private fun t(): Track = e.tracks[a.sel.coerceIn(0, Cfg.TRACKS - 1)]
+
+    private fun lp(w: Int, h: Int, weight: Float = 0f, l: Int = 0, tp: Int = 0, r: Int = 0, b: Int = 0): LinearLayout.LayoutParams {
+        val p = LinearLayout.LayoutParams(w, h, weight)
+        p.setMargins(ui.dp(l), ui.dp(tp), ui.dp(r), ui.dp(b))
+        return p
+    }
+
+    /** a button of the machine: dark plate with a bright edge (or filled), Orbitron */
+    private fun mb(label: String, color: Int, filled: Boolean = false, size: Float = 11f, onClick: () -> Unit): Button {
+        val b = ui.button(label, false) { onClick() }
+        b.typeface = HomeLook.orbitron(a, true)
+        b.textSize = size
+        b.minHeight = 0
+        b.minimumHeight = 0
+        b.maxLines = 1
+        b.setPadding(ui.dp(4), ui.dp(2), ui.dp(4), ui.dp(2))
+        paintBtn(b, color, filled)
+        return b
+    }
+
+    private fun paintBtn(b: Button, color: Int, filled: Boolean) {
+        b.background = ui.touchBg(ui.bg(if (filled) color else Color.argb(214, 5, 3, 12), 9, color, 1), 9)
+        b.setTextColor(if (filled) INK else color)
+    }
+
+    /** a button that waits for the next version: dim, and it only says so */
+    private fun soonBtn(label: String, color: Int): Button {
+        val b = mb(label, color) { soon() }
+        b.alpha = 0.45f
+        return b
+    }
+
+    private fun soon() {
+        val now = System.currentTimeMillis()
+        if (now - lastSoon > 1500) {
+            lastSoon = now
+            ui.toast("SOON")
+        }
+    }
+
+    private fun label(s: String): TextView {
+        val tv = TextView(a)
+        tv.text = s
+        tv.textSize = 10.5f
+        tv.typeface = HomeLook.mono(a)
+        tv.setTextColor(Color.parseColor("#CFC8F5"))
+        tv.letterSpacing = 0.12f
+        tv.setPadding(ui.dp(2), 0, ui.dp(4), 0)
+        return tv
+    }
 
     init {
-        content.setPadding(ui.dp(12), ui.dp(12), ui.dp(12), ui.dp(88))
-        root.addView(content)
+        root.isFillViewport = true
+        machine.orientation = LinearLayout.VERTICAL
+        machine.background = MachineDrawable(a)
+        machine.minimumHeight = ui.dp(520)
+        machine.setPadding(ui.dp(26), ui.dp(24), ui.dp(26), ui.dp(24))
+        root.addView(machine, ViewGroup2.matchParent())
+        root.setPadding(ui.dp(6), ui.dp(4), ui.dp(6), ui.dp(86))
+        root.clipToPadding = false
+
+        machine.addView(buildStrip(), lp(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+
+        val mid = LinearLayout(a)
+        mid.orientation = LinearLayout.HORIZONTAL
+        mid.addView(buildLeft(), lp(ui.dp(184), LinearLayout.LayoutParams.MATCH_PARENT))
+        mid.addView(buildPads(), lp(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f, 12, 0, 12, 0))
+        mid.addView(buildFaders(), lp(ui.dp(232), LinearLayout.LayoutParams.MATCH_PARENT))
+        machine.addView(mid, lp(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f, 0, 10, 0, 10))
+
+        machine.addView(buildBottom(), lp(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+    }
+
+    /** layout params helper (a tiny object so the init above reads clearly) */
+    private object ViewGroup2 {
+        fun matchParent() = android.view.ViewGroup.LayoutParams(
+            android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT)
+    }
+
+    // ---------------- the sample strip ----------------
+
+    private fun buildStrip(): View {
+        val box = LinearLayout(a)
+        box.orientation = LinearLayout.VERTICAL
+        box.background = ui.bg(Color.argb(214, 5, 3, 12), 12, Color.argb(50, 255, 255, 255), 1)
+        box.setPadding(ui.dp(10), ui.dp(8), ui.dp(10), ui.dp(8))
 
         val top = ui.row()
-        top.gravity = Gravity.CENTER_VERTICAL
-        top.addView(ui.title("MPC"), ui.w(0f, 0))
-        val prev = ui.button("  <  ") { setBank(bank - 1) }
-        bankText = ui.button("Bank A") { setBank(bank + 1) }
-        val next = ui.button("  >  ") { setBank(bank + 1) }
-        bankText.textSize = 16f
-        bankText.typeface = Ui.BOLD
-        top.addView(android.view.View(a), ui.w(0.3f, 0))
-        top.addView(prev, ui.w(0f, 3))
-        top.addView(bankText, ui.w(1f, 3))
-        top.addView(next, ui.w(0f, 3))
-        recBtn = ui.button("● REC taps") { toggleRec() }
-        top.addView(recBtn, ui.w(0.8f, 3))
-        top.addView(ui.button("Drum steps →") { a.showTab(MainActivity.TAB_PADS) }, ui.w(0.8f, 3))
-        content.addView(top)
-        content.addView(prep.view, ui.fullWidth(4))
-        content.addView(
-            ui.text("Tap a pad to play it · long press to choose its sound from anywhere · " +
-                "REC taps: what you play while the sequencer runs goes into the drum steps.", 12f, Theme.DIM),
-            ui.fullWidth(4)
-        )
+        nameText.typeface = HomeLook.orbitron(a, true)
+        nameText.textSize = 13f
+        nameText.setTextColor(CYAN)
+        nameText.maxLines = 1
+        nameText.ellipsize = TextUtils.TruncateAt.END
+        nameText.setOnClickListener {                       // a tap on the name: the next Sam Track
+            a.sel = (a.sel + 1) % Cfg.TRACKS
+            refreshStrip()
+        }
+        top.addView(nameText, lp(0, ui.dp(34), 1f))
+        top.addView(mb("LOAD", ORANGE) { load() }, lp(ui.dp(66), ui.dp(34), 0f, 6))
+        top.addView(mb("CLEAR", REDD) { clear() }, lp(ui.dp(66), ui.dp(34), 0f, 6))
+        top.addView(mb("EDIT", GREENN) { edit() }, lp(ui.dp(66), ui.dp(34), 0f, 6))
+        top.addView(mb("TO PAD", MAGENTA, true) { toPad() }, lp(ui.dp(86), ui.dp(34), 0f, 6))
+        box.addView(top)
 
+        val body = ui.row()
+        wave.editable = true
+        wave.inset = ui.dp(26).toFloat()
+        wave.handles = true
+        wave.onSelect = { s0, s1 -> waveSelect(s0, s1) }
+        wave.onLive = { s0, s1 -> waveLive(s0, s1) }
+        body.addView(wave, lp(0, ui.dp(96), 1.25f, 0, 4, 10, 0))
+
+        val right = LinearLayout(a)
+        right.orientation = LinearLayout.VERTICAL
+
+        val r1 = ui.row()
+        val play = mb("PLAY", GREENN, true, 15f) { play() }
+        val stop = mb("STOP", Color.parseColor("#E9E6F5"), true, 15f) { stopSound() }
+        recBtn = mb("REC", REDD, true, 15f) { a.tracksScreen.recFromMpc() }
+        for (b in listOf(play, stop, recBtn)) b.elevation = ui.dp(4).toFloat()
+        r1.addView(play, lp(0, ui.dp(42), 1f, 0, 0, 5))
+        r1.addView(stop, lp(0, ui.dp(42), 1f, 0, 0, 5))
+        r1.addView(recBtn, lp(0, ui.dp(42), 1f, 0, 0, 5))
+        loopBtn = mb("LOOP", GREENN) { toggleLoop() }
+        r1.addView(loopBtn, lp(0, ui.dp(42), 0.8f, 0, 0, 0))
+        right.addView(r1)
+
+        val r2 = ui.row()
+        r2.addView(label("LOOP"), lp(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+        for (dv in intArrayOf(1, 2, 4, 8)) {
+            val b = mb(if (dv == 1) "1" else "1/$dv", CYAN) { setLoopLen(dv) }
+            microBtns.add(Pair(dv, b))
+            r2.addView(b, lp(0, ui.dp(32), 1f, 3, 0, 0))
+        }
+        right.addView(r2, lp(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT, 0f, 0, 6))
+
+        val r3 = ui.row()
+        revBtn = mb("REV", VIOLET) { toggleRev() }
+        r3.addView(revBtn, lp(0, ui.dp(32), 1f, 0, 0, 3))
+        r3.addView(mb("NORM", VIOLET) { louder() }, lp(0, ui.dp(32), 1f, 3, 0, 0))
+        right.addView(r3, lp(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT, 0f, 0, 6))
+
+        body.addView(right, lp(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        box.addView(body)
+        return box
+    }
+
+    private fun waveSelect(s0: Float, s1: Float) {
+        val tt = t()
+        if (s1 - s0 > 0.01f) {
+            tt.start = s0
+            tt.end = s1
+            wave.setSelection(0f, 0f)
+            refreshStrip()
+            hear()
+        }
+    }
+
+    private fun waveLive(s0: Float, s1: Float) {
+        val tt = t()
+        if (tt.data != null) {
+            tt.start = s0
+            tt.end = s1
+            hear()
+        }
+    }
+
+    /** the change reaches a sound that plays at once; if nothing plays, it plays */
+    private fun hear() {
+        val tt = t()
+        if (tt.data == null) return
+        if (tt.playing) tt.slideReq = true else e.audition(a.sel)
+    }
+
+    private fun play() {
+        if (t().data == null) ui.toast("SAM ${a.sel + 1} EMPTY") else e.audition(a.sel)
+    }
+
+    private fun stopSound() {
+        e.previewStop()
+        t().playing = false
+    }
+
+    private fun toggleLoop() {
+        val tt = t()
+        tt.micro = if (tt.micro > 0) 0 else tt.microLast
+        refreshStrip()
+        hear()
+    }
+
+    private fun setLoopLen(dv: Int) {
+        val tt = t()
+        tt.micro = dv
+        tt.microLast = dv
+        refreshStrip()
+        hear()
+    }
+
+    private fun toggleRev() {
+        val tt = t()
+        tt.reverse = !tt.reverse
+        refreshStrip()
+        hear()
+    }
+
+    /** NORM: the part kept, up to full level (the track's boost) */
+    private fun louder() {
+        val tt = t()
+        val d = tt.data ?: return ui.toast("SAM ${a.sel + 1} EMPTY")
+        val i0 = (tt.start * d.size).toInt().coerceIn(0, d.size - 1)
+        val i1 = (tt.end * d.size).toInt().coerceIn(i0 + 1, d.size)
+        var pk = 0f
+        for (i in i0 until i1) pk = Math.max(pk, Math.abs(d[i]))
+        if (pk < 1e-5f) return ui.toast("SILENT")
+        val db = (-20.0 * Math.log10(pk.toDouble() / 0.98)).toFloat().coerceIn(0f, 12f)
+        tt.boostDb = db
+        ui.toast(if (db < 0.2f) "FULL" else String.format(java.util.Locale.US, "+%.1f dB", db))
+        hear()
+    }
+
+    private fun load() {
+        val ti = a.sel
+        a.pickSound("Load into Sam Track ${ti + 1}", "(empty this track)") { f -> a.assignTrack(ti, f, fresh = true) }
+    }
+
+    private fun clear() {
+        val ti = a.sel
+        if (t().data == null) return
+        AlertDialog.Builder(a)
+            .setTitle("Clear Sam Track ${ti + 1}?")
+            .setMessage("Its sound leaves the track (it stays in the Maker Bank).")
+            .setPositiveButton("Clear") { _, _ ->
+                a.assignTrack(ti, null)
+                val tt = e.tracks[ti]
+                tt.start = 0f; tt.end = 1f; tt.reverse = false; tt.boostDb = 0f
+                refreshStrip()
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    /** EDIT: the pad's sound goes to a Sam Track (an empty one if there is one) and the SAMPLE page opens; TAKE there comes back to this pad */
+    private fun edit() {
+        val q = selQ
+        val pd = e.pads[q]
+        if (pd.name.isEmpty()) return ui.toast("PAD ${Cfg.padName(q)} EMPTY")
+        val f = a.store.file(pd.name)
+        if (!f.exists()) return ui.toast("NO FILE")
+        val go = { tr: Int ->
+            a.sel = tr
+            a.assignTrack(tr, f, fresh = true)
+            a.mpcEditPad = q
+            a.showTab(MainActivity.TAB_TRACKS)
+        }
+        val free = (0 until Cfg.TRACKS).firstOrNull { e.tracks[it].data == null }
+        if (free != null) {
+            go(free)
+        } else {
+            val tr = a.sel.coerceIn(0, Cfg.TRACKS - 1)
+            AlertDialog.Builder(a)
+                .setTitle("Replace Sam Track ${tr + 1}?")
+                .setMessage("All 5 Sam Tracks hold a sound. Pad ${Cfg.padName(q)} goes to Sam Track ${tr + 1}; its sound there is replaced (it stays in the Maker Bank).")
+                .setPositiveButton("EDIT") { _, _ -> go(tr) }
+                .setNegativeButton("Cancel", null)
+                .show()
+        }
+    }
+
+    /** TO PAD: the part kept (with the effects as you hear it) goes on the selected pad as a new sound in the Maker Bank */
+    private fun toPad() {
+        val tt = t()
+        if (tt.data == null) return ui.toast("SAM ${a.sel + 1} EMPTY")
+        val q = selQ
+        val bake = a.getSharedPreferences("sampling", 0).getBoolean("bake", true)
+        val base = tt.sampleName.removeSuffix(".wav").ifEmpty { "Track${a.sel + 1}" }
+        Thread {
+            val f = try {
+                val d = SoundRender.render(e, tt, bake) ?: throw IllegalStateException()
+                a.store.saveNew("MPC_$base", d, Cfg.SR)
+            } catch (ex: Exception) {
+                null
+            }
+            a.runOnUiThread {
+                if (f == null) {
+                    ui.toast("Could not make the sound")
+                } else {
+                    a.assignPad(q, f)
+                    a.libraryScreen.refresh()
+                    ui.toast("PAD ${Cfg.padName(q)}: ${f.nameWithoutExtension}")
+                    main.postDelayed({ onShow() }, 300)
+                }
+            }
+        }.start()
+    }
+
+    private fun refreshStrip() {
+        val sel = a.sel.coerceIn(0, Cfg.TRACKS - 1)
+        val tt = e.tracks[sel]
+        val d = tt.data
+        nameText.text = "SAM ${sel + 1} · " + tt.sampleName.removeSuffix(".wav").ifEmpty { "EMPTY" } +
+            (if (d != null) String.format(java.util.Locale.US, " · %.1f S", d.size / Cfg.SR.toDouble()) else "")
+        if (d !== lastData || sel != lastSel) {
+            wave.setData(d)
+            lastData = d
+            lastSel = sel
+        }
+        wave.color = CYAN
+        wave.setRegion(tt.start, tt.end)
+        paintBtn(loopBtn, GREENN, tt.micro > 0)
+        paintBtn(revBtn, VIOLET, tt.reverse)
+        for ((dv, b) in microBtns) paintBtn(b, CYAN, tt.micro == dv)
+    }
+
+    // ---------------- the left side: logo, LCD, banks ----------------
+
+    private fun buildLeft(): View {
+        val col = LinearLayout(a)
+        col.orientation = LinearLayout.VERTICAL
+
+        val logo = ImageView(a)
+        logo.setImageResource(R.drawable.logo_burger)
+        logo.adjustViewBounds = true
+        logo.scaleType = ImageView.ScaleType.FIT_CENTER
+        col.addView(logo, lp(LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(58)))
+
+        lcd = TextView(a)
+        lcd.typeface = HomeLook.mono(a)
+        lcd.textSize = 13f
+        lcd.setTextColor(Color.parseColor("#7DFFE8"))
+        lcd.setShadowLayer(8f, 0f, 0f, Color.parseColor("#3BE8D0"))
+        lcd.background = ui.bg(Color.parseColor("#031418"), 10, Color.argb(160, 0, 0, 0), 3)
+        lcd.setPadding(ui.dp(10), ui.dp(6), ui.dp(10), ui.dp(6))
+        lcd.maxLines = 4
+        col.addView(lcd, lp(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT, 0f, 0, 6))
+
+        val banks = ui.row()
+        bankA = mb("A", CYAN, true, 12f) { setBank(0) }
+        bankB = mb("B", CYAN, false, 12f) { setBank(1) }
+        banks.addView(bankA, lp(0, ui.dp(36), 1f, 0, 0, 3))
+        banks.addView(bankB, lp(0, ui.dp(36), 1f, 3, 0, 0))
+        col.addView(banks, lp(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT, 0f, 0, 6))
+
+        val r1 = ui.row()
+        prep.pButton.typeface = HomeLook.orbitron(a, true)
+        prep.pButton.textSize = 12f
+        prep.pButton.minHeight = 0
+        prep.pButton.minimumHeight = 0
+        r1.addView(prep.pButton, lp(ui.dp(40), ui.dp(36), 0f, 0, 0, 3))
+        recPad = mb("REC TAPS", REDD) { toggleRec() }
+        r1.addView(recPad, lp(0, ui.dp(36), 1f, 3, 0, 0))
+        col.addView(r1, lp(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT, 0f, 0, 6))
+
+        col.addView(mb("DRUM STEPS", ORANGE) { a.showTab(MainActivity.TAB_PADS) },
+            lp(LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(36), 0f, 0, 6))
+
+        val spacer = View(a)
+        col.addView(spacer, lp(0, 0, 1f))
+
+        val kits = ui.row()
+        kits.addView(mb("ROCK", REDD, false, 10f) { kit(true) }, lp(0, ui.dp(36), 1f, 0, 0, 2))
+        kits.addView(mb("ELEC", Color.parseColor("#3BE8D0"), false, 10f) { kit(false) }, lp(0, ui.dp(36), 1f, 2, 0, 2))
+        kits.addView(mb("MAKER", ORANGE, false, 10f) { a.showTab(MainActivity.TAB_LIBRARY) }, lp(0, ui.dp(36), 1f, 2, 0, 0))
+        col.addView(kits, lp(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+        return col
+    }
+
+    // ---------------- the pads ----------------
+
+    @SuppressLint("ClickableViewAccessibility")
+    private fun buildPads(): View {
+        val grid = LinearLayout(a)
+        grid.orientation = LinearLayout.VERTICAL
+        val made = arrayOfNulls<Button>(Cfg.PAD_BANK)
         // 4 x 4, pad 1 at the bottom left as on hardware samplers
         for (rowIdx in 3 downTo 0) {
             val row = ui.row()
             for (c in 0 until 4) {
                 val i = rowIdx * 4 + c
                 val b = makePad(i)
-                pads.add(b)
-                val lp = LinearLayout.LayoutParams(0, ui.dp(116), 1f)
-                lp.setMargins(ui.dp(5), ui.dp(5), ui.dp(5), ui.dp(5))
-                row.addView(b, lp)
+                made[i] = b
+                row.addView(b, lp(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f, 5, 5, 5, 5))
             }
-            content.addView(row, ui.fullWidth(0))
+            grid.addView(row, lp(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
         }
-        // (pads[] is filled top row first; keep a lookup from pad number to button)
-        val ordered = arrayOfNulls<Button>(Cfg.PAD_BANK)
-        var k = 0
-        for (rowIdx in 3 downTo 0) for (c in 0 until 4) { ordered[rowIdx * 4 + c] = pads[k]; k++ }
         pads.clear()
-        for (b in ordered) pads.add(b!!)
-
-        val bottom = ui.row()
-        bottom.addView(ui.button("Rock Heavy kit → bank") { kit(true) }, ui.w(1f, 3))
-        bottom.addView(ui.button("Electronic kit → bank") { kit(false) }, ui.w(1f, 3))
-        bottom.addView(ui.button("Maker Bank →") { a.showTab(MainActivity.TAB_LIBRARY) }, ui.w(1f, 3))
-        content.addView(bottom, ui.fullWidth(10))
+        for (b in made) pads.add(b!!)
+        return grid
     }
 
     @SuppressLint("ClickableViewAccessibility")
     private fun makePad(i: Int): Button {
         val b = Button(a)
         b.isAllCaps = false
-        b.textSize = 14f
+        b.textSize = 11f
+        b.typeface = HomeLook.orbitron(a, true)
         b.gravity = Gravity.CENTER
         b.maxLines = 3
         b.ellipsize = TextUtils.TruncateAt.END
+        b.stateListAnimator = null
         var longRun: Runnable? = null
-        var longDone = false
         b.setOnTouchListener { _, ev ->
             when (ev.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
-                    longDone = false
                     hit(i)
-                    val r = Runnable {
-                        longDone = true
-                        choose(i)
-                    }
+                    val r = Runnable { choose(i) }
                     longRun = r
                     main.postDelayed(r, 650)
                 }
@@ -124,8 +493,14 @@ class MpcScreen(private val a: MainActivity) : Screen {
 
     private fun hit(i: Int) {
         val q = pi(i)
+        val was = selQ
+        selQ = q
         e.padHit(q, 1f)
         flash[i] = System.currentTimeMillis()
+        if (was != q) {
+            for (k in 0 until Cfg.PAD_BANK) if (pi(k) == was) paint(k)
+            refreshPadInfo()
+        }
         paint(i)
         if (recTaps && e.playing && !e.paused) {
             // to the nearest step: a tap a little before the step lands on it
@@ -138,18 +513,58 @@ class MpcScreen(private val a: MainActivity) : Screen {
         }
     }
 
+    /** hold a pad: the Maker Bank opens; tap a sound to hear it, TAKE puts it on the pad */
     private fun choose(i: Int) {
         val q = pi(i)
-        a.pickSound("Sound for pad ${Cfg.padName(q)}") { f ->
-            a.assignPad(q, f)
-            main.postDelayed({ onShow() }, 300)
+        selQ = q
+        val files = a.store.list()
+        if (files.isEmpty()) {
+            a.pickSound("Sound for pad ${Cfg.padName(q)}") { f ->
+                a.assignPad(q, f)
+                main.postDelayed({ onShow() }, 300)
+            }
+            return
+        }
+        val names = Array(files.size) { files[it].nameWithoutExtension }
+        var picked = -1
+        val dlg = AlertDialog.Builder(a)
+            .setTitle("PAD ${Cfg.padName(q)}")
+            .setSingleChoiceItems(names, -1) { _, w ->
+                picked = w
+                val f = files[w]
+                Thread {
+                    val d = try { a.store.loadEngine(f.name) } catch (ex: Exception) { null }
+                    if (d != null) a.runOnUiThread { e.previewPlay(d) }
+                }.start()
+            }
+            .setPositiveButton("TAKE", null)
+            .setNeutralButton("MORE…") { _, _ ->
+                e.previewStop()
+                a.pickSound("Sound for pad ${Cfg.padName(q)}") { f ->
+                    a.assignPad(q, f)
+                    main.postDelayed({ onShow() }, 300)
+                }
+            }
+            .setNegativeButton("CLOSE", null)
+            .create()
+        dlg.setOnDismissListener { e.previewStop() }
+        dlg.show()
+        dlg.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+            if (picked < 0) {
+                ui.toast("TAP A SOUND")
+            } else {
+                e.previewStop()
+                a.assignPad(q, files[picked])
+                dlg.dismiss()
+                main.postDelayed({ onShow() }, 300)
+            }
         }
     }
 
     private fun toggleRec() {
         recTaps = !recTaps
-        ui.styleButton(recBtn, recTaps, Theme.RED)
-        if (recTaps && !e.playing) ui.toast("Press ▶ to play: the taps go into the drum steps while it plays")
+        paintBtn(recPad, REDD, recTaps)
+        if (recTaps && !e.playing) ui.toast("PRESS ▶")
     }
 
     private fun setBank(k: Int) {
@@ -192,29 +607,131 @@ class MpcScreen(private val a: MainActivity) : Screen {
         val col = rowColors[i / 4]
         val lit = System.currentTimeMillis() - flash[i] < 140
         val empty = p.name.isEmpty()
-        b(i).background = when {
-            lit -> ui.bg(col, 16, Theme.TEXT, 2)
-            empty -> ui.bg(Theme.PANEL, 16, Theme.LINE, 1)
-            else -> ui.bg(Theme.alpha(col, 60), 16, col, 2)
+        val chosen = q == selQ
+        val fill = when {
+            lit -> col
+            empty -> Color.argb(230, 16, 12, 34)
+            else -> Theme.alpha(col, 120)
         }
-        b(i).setTextColor(if (lit) Theme.onColor(col) else if (empty) Theme.FAINT else Theme.TEXT)
+        val g = ui.bg(fill, 14, if (chosen) Color.WHITE else if (empty) Color.argb(120, 255, 255, 255) else col, if (chosen) 3 else 2)
+        pads[i].background = g
+        pads[i].setTextColor(if (lit) Theme.onColor(col) else if (empty) Theme.DIM else Theme.TEXT)
     }
 
-    private fun b(i: Int) = pads[i]
+    // ---------------- the faders ----------------
+
+    private fun buildFaders(): View {
+        val row = LinearLayout(a)
+        row.orientation = LinearLayout.HORIZONTAL
+        row.addView(faderColumn("VOL", GREENN, volFader, volText), lp(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f))
+        volFader.onChange = { v ->
+            e.pads[selQ].volume = v
+            volText.text = "${(v * 100f).toInt()}"
+        }
+        for ((name, col, start) in listOf(Triple("PITCH", CYAN, 0.5f), Triple("FILTER", ORANGE, 0.64f), Triple("DECAY", MAGENTA, 0.32f))) {
+            val f = FaderView(a)
+            val tv = TextView(a)
+            f.value = start
+            f.onChange = { _ ->
+                f.value = start
+                soon()
+            }
+            val colm = faderColumn(name, col, f, tv)
+            colm.alpha = 0.45f
+            tv.text = "${(start * 100f).toInt()}"
+            row.addView(colm, lp(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f))
+        }
+        return row
+    }
+
+    private fun faderColumn(name: String, color: Int, f: FaderView, valueText: TextView): LinearLayout {
+        val c = LinearLayout(a)
+        c.orientation = LinearLayout.VERTICAL
+        c.gravity = Gravity.CENTER_HORIZONTAL
+        valueText.typeface = HomeLook.mono(a)
+        valueText.textSize = 13f
+        valueText.setTextColor(color)
+        valueText.gravity = Gravity.CENTER
+        f.color = color
+        c.addView(valueText, lp(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+        c.addView(f, lp(ui.dp(46), 0, 1f, 0, 2, 0, 2))
+        val n = TextView(a)
+        n.text = name
+        n.typeface = HomeLook.orbitron(a, true)
+        n.textSize = 10f
+        n.setTextColor(Theme.TEXT)
+        n.gravity = Gravity.CENTER
+        c.addView(n, lp(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+        return c
+    }
+
+    // ---------------- the bottom bar (placed, waiting for the next version) ----------------
+
+    private fun buildBottom(): View {
+        val scroll = HorizontalScrollView(a)
+        scroll.isHorizontalScrollBarEnabled = false
+        scroll.background = ui.bg(Color.argb(214, 5, 3, 12), 12, Color.argb(50, 255, 255, 255), 1)
+        val row = LinearLayout(a)
+        row.orientation = LinearLayout.HORIZONTAL
+        row.gravity = Gravity.CENTER_VERTICAL
+        row.setPadding(ui.dp(12), ui.dp(6), ui.dp(12), ui.dp(6))
+        row.addView(label("NOTE REPEAT"))
+        for (s in arrayOf("1/4", "1/8", "1/16", "1/32")) row.addView(soonBtn(s, CYAN), lp(ui.dp(46), ui.dp(34), 0f, 3))
+        row.addView(View(a), lp(ui.dp(14), 1))
+        row.addView(label("16 LEVELS"))
+        for (s in arrayOf("PITCH", "VEL")) row.addView(soonBtn(s, VIOLET), lp(ui.dp(60), ui.dp(34), 0f, 3))
+        row.addView(View(a), lp(ui.dp(14), 1))
+        row.addView(label("SWING"))
+        val sw = SeekBar(a)
+        sw.max = 100
+        sw.progress = 50
+        sw.isEnabled = false
+        sw.alpha = 0.45f
+        row.addView(sw, lp(ui.dp(140), LinearLayout.LayoutParams.WRAP_CONTENT))
+        row.addView(View(a), lp(ui.dp(14), 1))
+        row.addView(label("QUANTIZE"))
+        for (s in arrayOf("OFF", "1/8", "1/16", "1/32")) row.addView(soonBtn(s, ORANGE), lp(ui.dp(46), ui.dp(34), 0f, 3))
+        scroll.addView(row)
+        // a tap anywhere on the waiting controls says SOON
+        return scroll
+    }
+
+    // ---------------- the page ----------------
+
+    private fun refreshPadInfo() {
+        val q = selQ
+        val n = e.pads[q].name.removeSuffix(".wav").removePrefix("Drum_").replace('_', ' ')
+        lcd.text = "BANK ${'A' + q / Cfg.PAD_BANK}\nPAD ${Cfg.padName(q)}\n" + (if (n.isEmpty()) "EMPTY" else n.uppercase()) +
+            "\nVOL ${(e.pads[q].volume * 100f).toInt()}"
+        if (!volFader.touching) volFader.value = e.pads[q].volume
+        volText.text = "${(e.pads[q].volume * 100f).toInt()}"
+    }
 
     override fun onShow() {
-        bankText.text = "Bank ${'A' + bank}"
+        paintBtn(bankA, CYAN, bank == 0)
+        paintBtn(bankB, CYAN, bank == 1)
+        paintBtn(recPad, REDD, recTaps)
         for (i in 0 until Cfg.PAD_BANK) {
             val q = pi(i)
             val n = e.pads[q].name.removeSuffix(".wav").removePrefix("Drum_").replace('_', ' ')
-            b(i).text = "${i + 1}\n" + (if (n.isEmpty()) "(hold to choose)" else n)
+            pads[i].text = "${i + 1}\n" + n.uppercase()
             paint(i)
         }
-        ui.styleButton(recBtn, recTaps, Theme.RED)
+        refreshPadInfo()
+        refreshStrip()
     }
 
     override fun onTick() {
         prep.refresh()
+        val tt = t()
+        wave.playhead = tt.playFraction()
+        if (tt.data !== lastData) refreshStrip()
+        val running = a.recorder.running
+        recBtn.text = if (running) "STOP" else "REC"
+        if (!volFader.touching) {
+            val v = e.pads[selQ].volume
+            if (Math.abs(volFader.value - v) > 0.005f) volFader.value = v
+        }
         val now = System.currentTimeMillis()
         for (i in 0 until Cfg.PAD_BANK) if (flash[i] != 0L && now - flash[i] < 400) {
             paint(i)

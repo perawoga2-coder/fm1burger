@@ -83,6 +83,8 @@ class MainActivity : Activity() {
     val lanes = LaneSetup()
 
     var sel = 0
+    /** 4.57: the MPC pad whose sound is being edited on the SAMPLE page (TAKE there brings it back); -1 = none */
+    var mpcEditPad = -1
     var lastMix: File? = null
     private var pendingFile: File? = null
     private lateinit var recMixBtn: Button
@@ -657,7 +659,7 @@ class MainActivity : Activity() {
         pageBar.setBackgroundColor(if (look) HomeLook.BAR else Theme.BG)
         tabScroll.setBackgroundColor(if (look) android.graphics.Color.TRANSPARENT else Theme.BG)
         // 4.55: the pages of the Instruments and SAMPLE sections wear glass panels and the fonts, once each (the SAMPLE page itself did it when it was built)
-        if (pic >= 2 && i != TAB_TRACKS && skinned.add(i)) HomeLook.skin(this, screens[i].root)
+        if (pic >= 2 && i != TAB_TRACKS && i != TAB_MPC && skinned.add(i)) HomeLook.skin(this, screens[i].root)
         if (::homeScreen.isInitialized) {
             if (pic == 1 || pic == 2) styleSampleHome()
             else navBtns[1].typeface = Ui.MEDIUM
@@ -737,6 +739,7 @@ class MainActivity : Activity() {
             if (backStack.size > 30) backStack.removeAt(0)
         }
         cur = i
+        if (i != TAB_TRACKS && i != TAB_MPC) mpcEditPad = -1
         if (::backBtn.isInitialized) backBtn.visibility = if (i == TAB_HOME) View.GONE else View.VISIBLE
         // 3.0: the section, its page bar and the bottom bar
         val sec = sectionOf(i)

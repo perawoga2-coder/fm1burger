@@ -47,6 +47,7 @@ class SamplingScreen(private val a: MainActivity) : Screen {
     private val nameText = ui.text("", 16f, Theme.TEXT, true)
     private val infoText = ui.text("", 12f, Theme.DIM)
     private lateinit var recBtn: Button
+    private lateinit var takeBtn: Button      // 4.57: TAKE: the sound goes back to the MPC pad it came from
     private lateinit var recInfo: TextView
     private val srcBtns = ArrayList<Button>()
     private lateinit var fm1Box: CheckBox
@@ -131,6 +132,9 @@ class SamplingScreen(private val a: MainActivity) : Screen {
             b.textSize = 15f
             nr.addView(b, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, ui.dp(52)).also { it.setMargins(ui.dp(6), 0, 0, 0) })
         }
+        takeBtn = colored("TAKE", Theme.GREEN) { take() }
+        takeBtn.textSize = 15f
+        nr.addView(takeBtn, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, ui.dp(52)).also { it.setMargins(ui.dp(6), 0, 0, 0) })
         val playB = ui.button("▶") { if (prep.on) prep.play() else play() }   // 4.14: P on: the track's steps alone
         val stopB = ui.button("■") { stopAll() }
         for (b in listOf(playB, stopB)) {
@@ -401,6 +405,38 @@ class SamplingScreen(private val a: MainActivity) : Screen {
         hear()
     }
 
+    /** 4.57: REC from the MPC page's strip (the source is the one chosen on this page) */
+    fun recFromMpc() { rec() }
+
+    /** 4.57: TAKE: the track as you hear it becomes a new sound in the Maker Bank, goes on the MPC pad it came from, and the MPC page opens */
+    private fun take() {
+        val q = a.mpcEditPad
+        if (q < 0) return
+        if (t().data == null) return ui.toast("Sam Track ${a.sel + 1} is empty")
+        val bk = bake
+        val base = baseName()
+        val tt = t()
+        Thread {
+            val f = try {
+                val d = SoundRender.render(e, tt, bk) ?: throw IllegalStateException()
+                a.store.saveNew("MPC_$base", d, Cfg.SR)
+            } catch (ex: Exception) {
+                null
+            }
+            a.runOnUiThread {
+                if (f == null) {
+                    ui.toast("Could not make the sound")
+                } else {
+                    a.assignPad(q, f)
+                    a.libraryScreen.refresh()
+                    a.mpcEditPad = -1
+                    ui.toast("Pad ${Cfg.padName(q)}: ${f.nameWithoutExtension}")
+                    a.showTab(MainActivity.TAB_MPC)
+                }
+            }
+        }.start()
+    }
+
     private fun select(i: Int) {
         a.sel = i
         refresh()
@@ -628,6 +664,7 @@ class SamplingScreen(private val a: MainActivity) : Screen {
 
     fun refresh() {
         prep.refresh()
+        takeBtn.visibility = if (a.mpcEditPad >= 0) View.VISIBLE else View.GONE
         val sel = a.sel.coerceIn(0, Cfg.TRACKS - 1)
         for ((i, b) in trackBtns.withIndex()) {
             val tt = e.tracks[i]

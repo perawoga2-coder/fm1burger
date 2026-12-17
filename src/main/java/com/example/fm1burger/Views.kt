@@ -15,6 +15,9 @@ import kotlin.math.min
 class WaveformView(ctx: Context) : View(ctx) {
 
     var editable = false
+    /** 4.57: room left and right of the waveform (px) so the ends can be grabbed, and trim lines that are dragged */
+    var inset = 0f
+    var handles = false
     var onSelect: ((Float, Float) -> Unit)? = null
     /** 3.47: when set, the part being selected is reported while the finger moves (it becomes the part kept at once) */
     var onLive: ((Float, Float) -> Unit)? = null
@@ -86,64 +89,101 @@ class WaveformView(ctx: Context) : View(ctx) {
         val w = width
         val h = height
         if (w <= 0 || h <= 0) return
+        val ins = inset.toInt().coerceAtLeast(0)
+        val ew = max(1, w - 2 * ins)
         paint.style = Paint.Style.FILL
         paint.color = Theme.PANEL2
         rect.set(0f, 0f, w.toFloat(), h.toFloat())
         c.drawRoundRect(rect, 10f, 10f, paint)
-        if (cachedW != w) buildCache(w)
+        if (cachedW != ew) buildCache(ew)
         val mid = h / 2f
         paint.color = Theme.DIM
         paint.strokeWidth = 1f
-        c.drawLine(0f, mid, w.toFloat(), mid, paint)
-        val ra = (regA * w).toInt()
-        val rb = (regB * w).toInt()
+        c.drawLine(ins.toFloat(), mid, (w - ins).toFloat(), mid, paint)
+        val ra = (regA * ew).toInt()
+        val rb = (regB * ew).toInt()
         paint.strokeWidth = 1f
-        for (x in 0 until w) {
+        for (x in 0 until ew) {
             val inside = x in ra..rb
             paint.color = if (inside) color else Theme.DIM
-            c.drawLine(x.toFloat(), mid - mx[x] * mid * 0.95f, x.toFloat(), mid - mn[x] * mid * 0.95f - 1f, paint)
+            c.drawLine((ins + x).toFloat(), mid - mx[x] * mid * 0.95f, (ins + x).toFloat(), mid - mn[x] * mid * 0.95f - 1f, paint)
         }
         if (hasSelection()) {
             paint.color = Color.argb(70, 255, 255, 255)
-            c.drawRect(selA * w, 0f, selB * w, h.toFloat(), paint)
+            c.drawRect(ins + selA * ew, 0f, ins + selB * ew, h.toFloat(), paint)
             paint.color = Color.WHITE
-            c.drawRect(selA * w - 1f, 0f, selA * w + 1f, h.toFloat(), paint)
-            c.drawRect(selB * w - 1f, 0f, selB * w + 1f, h.toFloat(), paint)
+            c.drawRect(ins + selA * ew - 1f, 0f, ins + selA * ew + 1f, h.toFloat(), paint)
+            c.drawRect(ins + selB * ew - 1f, 0f, ins + selB * ew + 1f, h.toFloat(), paint)
+        }
+        if (handles) {
+            val lw = 3f * resources.displayMetrics.density
+            for (f in floatArrayOf(regA, regB)) {
+                val x = ins + f * ew
+                paint.color = Color.argb(70, 255, 176, 46)
+                c.drawRect(x - lw * 2.2f, 0f, x + lw * 2.2f, h.toFloat(), paint)
+                paint.color = Color.parseColor("#FFB02E")
+                c.drawRect(x - lw / 2f, 0f, x + lw / 2f, h.toFloat(), paint)
+            }
         }
         if (playhead in 0f..1f) {
             paint.color = Color.WHITE
             paint.strokeWidth = 3f
-            c.drawLine(playhead * w, 0f, playhead * w, h.toFloat(), paint)
+            c.drawLine(ins + playhead * ew, 0f, ins + playhead * ew, h.toFloat(), paint)
         }
     }
 
     private var anchor = 0f
+    private var drag = 0          // 0 = a new selection, 1 = the start line, 2 = the end line
 
     override fun onTouchEvent(e: MotionEvent): Boolean {
         if (!editable) return false
-        val f = (e.x / max(1, width)).coerceIn(0f, 1f)
+        val ins = inset.toInt().coerceAtLeast(0)
+        val ew = max(1, width - 2 * ins)
+        val f = ((e.x - ins) / ew).coerceIn(0f, 1f)
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 parent?.requestDisallowInterceptTouchEvent(true)
-                anchor = f
-                selA = f
-                selB = f
-                invalidate()
+                drag = 0
+                if (handles && data != null) {
+                    val reach = 44f * resources.displayMetrics.density
+                    val dA = abs(e.x - (ins + regA * ew))
+                    val dB = abs(e.x - (ins + regB * ew))
+                    if (dA <= reach || dB <= reach) drag = if (dA <= dB) 1 else 2
+                }
+                if (drag == 0) {
+                    anchor = f
+                    selA = f
+                    selB = f
+                    invalidate()
+                }
             }
             MotionEvent.ACTION_MOVE -> {
-                selA = min(anchor, f)
-                selB = max(anchor, f)
-                // 3.47: the frame is the part kept at once (in colour), and what plays follows it
-                val live = onLive
-                if (live != null && selB - selA > 0.01f) {
-                    regA = selA
-                    regB = selB
-                    live(selA, selB)
+                if (drag != 0) {
+                    if (drag == 1) regA = min(f, regB - 0.01f) else regB = max(f, regA + 0.01f)
+                    regA = regA.coerceIn(0f, 1f)
+                    regB = regB.coerceIn(0f, 1f)
+                    onLive?.invoke(regA, regB)
+                    invalidate()
+                } else {
+                    selA = min(anchor, f)
+                    selB = max(anchor, f)
+                    // 3.47: the frame is the part kept at once (in colour), and what plays follows it
+                    val live = onLive
+                    if (live != null && selB - selA > 0.01f) {
+                        regA = selA
+                        regB = selB
+                        live(selA, selB)
+                    }
+                    invalidate()
                 }
-                invalidate()
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                onSelect?.invoke(selA, selB)
+                if (drag != 0) {
+                    drag = 0
+                    onSelect?.invoke(regA, regB)
+                } else {
+                    onSelect?.invoke(selA, selB)
+                }
             }
         }
         return true
