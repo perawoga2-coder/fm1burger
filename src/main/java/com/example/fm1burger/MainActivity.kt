@@ -2325,7 +2325,10 @@ class MainActivity : Activity() {
         Thread {
             val d = store.loadEngine(f.name)
             runOnUiThread {
-                if (d == null) ui.toast("Cannot read ${f.name}") else engine.setPad(i, f.name, d)
+                if (d == null) ui.toast("Cannot read ${f.name}") else {
+                    engine.setPad(i, f.name, d)
+                    (screens.getOrNull(TAB_MPC) as? MpcScreen)?.resetPadFx(i)
+                }
                 refreshCurrent()
             }
         }.start()

@@ -452,6 +452,9 @@ class MpcScreen(private val a: MainActivity) : Screen {
         col.addView(mb("DRUM STEPS", ORANGE) { a.showTab(MainActivity.TAB_PADS) },
             lp(LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(36), 0f, 0, 6))
 
+        col.addView(mb("CLEAR PAD", REDD) { clearPad() },
+            lp(LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(36), 0f, 0, 6))
+
         val spacer = View(a)
         col.addView(spacer, lp(0, 0, 1f))
 
@@ -502,7 +505,7 @@ class MpcScreen(private val a: MainActivity) : Screen {
                 MotionEvent.ACTION_DOWN -> {
                     hit(i)
                     startRepeat(i)
-                    if (noteRep == 0 && levels == 0) {          // (with NOTE REPEAT or 16 LEVELS on, a hold does not open the Maker Bank)
+                    if (noteRep == 0 && levels == 0 && !(e.pads[pi(i)].hold && e.pads[pi(i)].data != null)) {          // (with NOTE REPEAT or 16 LEVELS on, a hold does not open the Maker Bank)
                         val r = Runnable { choose(i) }
                         longRun = r
                         main.postDelayed(r, 650)
@@ -586,9 +589,31 @@ class MpcScreen(private val a: MainActivity) : Screen {
     }
 
     /** hold a pad: the Maker Bank opens; tap a sound to hear it, TAKE puts it on the pad */
+    /** 4.61: a pad takes a new sound: its PITCH / FILTER / DECAY / HOLD go back to neutral (an old low FILTER or short DECAY made a new sound silent) */
+    fun resetPadFx(q: Int) {
+        if (q !in e.pads.indices) return
+        val pd = e.pads[q]
+        pd.pitch = 0f; pd.filter = 1f; pd.decay = 1f; pd.hold = false
+        prefs.edit().putFloat("pitch$q", 0f).putFloat("filter$q", 1f).putFloat("decay$q", 1f).putBoolean("hold$q", false).apply()
+        if (q == selQ) refreshPadInfo()
+    }
+
+    /** 4.61: CLEAR PAD: the selected pad is emptied (sound and settings) */
+    private fun clearPad() {
+        val q = selQ
+        e.padRelease(q)
+        e.padHit(q, -1f)
+        resetPadFx(q)
+        a.assignPad(q, null)
+        main.postDelayed({ onShow() }, 200)
+        ui.toast("PAD ${Cfg.padName(q)} CLEARED")
+    }
+
     private fun choose(i: Int) {
         val q = pi(i)
         selQ = q
+        e.padRelease(q)
+        stopRepeat()
         val files = a.store.list()
         if (files.isEmpty()) {
             a.pickSound("Sound for pad ${Cfg.padName(q)}") { f ->
