@@ -1403,7 +1403,7 @@ class Engine {
                         snipRp = 0
                     }
                     val si = (snipStart + snipRp) % sn
-                    val edge = min(1f, min(snipRp, snipLen - 1 - snipRp) / 48f)
+                    val edge = kotlin.math.min(1f, kotlin.math.min(snipRp, snipLen - 1 - snipRp).toFloat() / 48f)
                     l = snipBufL[si] * edge
                     r = snipBufR[si] * edge
                     snipRp++
