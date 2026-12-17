@@ -2,4 +2,5 @@
 <resources>
     <!-- Ui.styleButton remembers the last style here so it does not rebuild drawables every tick -->
     <item name="burger_style" type="id" />
+    <item name="burger_panel" type="id" />
 </resources>

@@ -631,21 +631,50 @@ class MainActivity : Activity() {
         if (!::homeScreen.isInitialized || navBtns.size < 2) return
         val c = Inst.color(Inst.SAMPLE)
         if (homeScreen.sheet.isOpen) ui.styleButton(navBtns[1], true, c, 10)
-        else if (cur == TAB_HOME || cur == TAB_TRACKS) styleSampleHome()
+        else if (homeBg.pic == 1 || homeBg.pic == 2) styleSampleHome()
         else ui.styleOutline(navBtns[1], c, false, 10)
     }
 
-    /** 4.52: on Home the picture shows behind the page and the bars are glass over it; every other page is flat dark as before. */
-    private fun applyHomeLook(home: Boolean) {
+    /** 4.55: which picture a page wears: 1 Home, 2 the SAMPLE pages, 3 the Instruments pages; 0 = flat dark as before */
+    private fun lookFor(i: Int, sec: Int): Int = when {
+        i == TAB_HOME -> 1
+        i == TAB_MIXER -> 0
+        sec == 1 -> 2
+        sec == 2 -> 3
+        else -> 0
+    }
+
+    private val skinned = HashSet<Int>()
+
+    /** 4.52: the picture shows behind the page and the bars are glass over it; the other pages are flat dark as before. */
+    private fun applyHomeLook(pic: Int, i: Int) {
         if (!::homeBg.isInitialized) return
-        homeBg.home = home
-        headBox.setBackgroundColor(if (home) HomeLook.BAR else Theme.PANEL)
-        pageBar.setBackgroundColor(if (home) HomeLook.BAR else Theme.BG)
-        tabScroll.setBackgroundColor(if (home) android.graphics.Color.TRANSPARENT else Theme.BG)
+        val look = pic != 0
+        homeBg.pic = pic
+        headBox.setBackgroundColor(if (look) HomeLook.BAR else Theme.PANEL)
+        pageBar.setBackgroundColor(if (look) HomeLook.BAR else Theme.BG)
+        tabScroll.setBackgroundColor(if (look) android.graphics.Color.TRANSPARENT else Theme.BG)
+        // 4.55: the pages of the Instruments and SAMPLE sections wear glass panels and the fonts, once each (the SAMPLE page itself did it when it was built)
+        if ((pic == 3 || (pic == 2 && i != TAB_TRACKS)) && skinned.add(i)) HomeLook.skin(this, screens[i].root)
         if (::homeScreen.isInitialized) {
-            if (home) styleSampleHome()
+            if (pic == 1 || pic == 2) styleSampleHome()
             else navBtns[1].typeface = Ui.MEDIUM
+            if (pic == 3) styleNavGlow(2, "#FFB02E", "#FF6A2E", "#05020F")
         }
+    }
+
+    /** 4.55: the open section's button as a glowing gradient (design D) */
+    private fun styleNavGlow(k: Int, c1: String, c2: String, text: String) {
+        if (navBtns.size <= k) return
+        val g = android.graphics.drawable.GradientDrawable(
+            android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT,
+            intArrayOf(android.graphics.Color.parseColor(c1), android.graphics.Color.parseColor(c2)))
+        g.cornerRadius = ui.dp(12).toFloat()
+        val b = navBtns[k]
+        b.background = android.graphics.drawable.RippleDrawable(
+            android.content.res.ColorStateList.valueOf(Theme.alpha(android.graphics.Color.WHITE, 60)), g, null)
+        b.setTextColor(android.graphics.Color.parseColor(text))
+        b.typeface = HomeLook.orbitron(this, true)
     }
 
     /** 4.52: SAMPLE on Home: the big pink-to-violet button of design D (white Orbitron). */
@@ -728,7 +757,7 @@ class MainActivity : Activity() {
         homeFab.visibility = if (i == TAB_HOME) View.GONE else View.VISIBLE
         tracksScreen.trackBar.visibility = if (i == TAB_TRACKS) View.VISIBLE else View.GONE
         homeBar?.visibility = if (i == TAB_HOME) View.VISIBLE else View.GONE   // (3.23: Home's line in the bar)
-        applyHomeLook(i == TAB_HOME || i == TAB_TRACKS)      // 4.54: the SAMPLE page wears the same look
+        applyHomeLook(lookFor(i, sec), i)
         takeBtn.visibility = if (i == TAB_HOME) View.VISIBLE else View.GONE
         screens.forEachIndexed { idx, s -> s.root.visibility = if (idx == i) View.VISIBLE else View.GONE }
         paintTabs()

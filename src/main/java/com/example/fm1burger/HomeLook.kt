@@ -28,17 +28,18 @@ object HomeLook {
     fun glass(ui: Ui): android.graphics.drawable.Drawable =
         ui.chamfer(Color.argb(204, 8, 4, 24), 12, Color.argb(60, 255, 255, 255), 1)
 
-    /** 4.54: Orbitron on every button of a page, Share Tech Mono on the small texts (sizes kept close: Orbitron is wide). */
-    fun skin(ctx: Context, v: android.view.View) {
+    /** 4.55: Orbitron on every button of a page, Share Tech Mono on the small texts, the panels as glass (sizes kept close: Orbitron is wide). */
+    fun skin(a: MainActivity, v: android.view.View) {
+        if (v.getTag(R.id.burger_panel) == true) v.background = glass(a.ui)
         if (v is android.widget.TextView) {
             if (v is android.widget.Button) {
-                v.typeface = orbitron(ctx, false)
+                v.typeface = orbitron(a, false)
                 v.textSize = v.textSize / v.resources.displayMetrics.scaledDensity * 0.9f
             } else if (v !is android.widget.EditText && v !is android.widget.CheckBox) {
-                v.typeface = mono(ctx)
+                v.typeface = mono(a)
             }
         }
-        if (v is android.view.ViewGroup) for (i in 0 until v.childCount) skin(ctx, v.getChildAt(i))
+        if (v is android.view.ViewGroup) for (i in 0 until v.childCount) skin(a, v.getChildAt(i))
     }
 
     private var orbi = HashMap<Boolean, Typeface>()
@@ -70,16 +71,23 @@ object HomeLook {
 }
 
 /** The root's background: flat dark on every page, the picture (cover-fit, almost full strength, dark edges) on Home. */
-class HomeBgDrawable(ctx: Context) : Drawable() {
-    var home = false
+class HomeBgDrawable(private val ctx: Context) : Drawable() {
+    /** 0 = flat dark; 1 Home, 2 SAMPLE, 3 Instruments: the picture of that page (loaded when first needed) */
+    var pic = 0
         set(v) {
             if (field != v) { field = v; invalidateSelf() }
         }
 
-    private val bmp: Bitmap? = try {
-        BitmapFactory.decodeResource(ctx.resources, R.drawable.home_bg)
-    } catch (e: Throwable) {
-        null
+    private val pics = arrayOfNulls<Bitmap>(4)
+    private val tried = BooleanArray(4)
+
+    private fun bitmap(k: Int): Bitmap? {
+        if (!tried[k]) {
+            tried[k] = true
+            val id = when (k) { 1 -> R.drawable.home_bg; 2 -> R.drawable.bg_sample; 3 -> R.drawable.bg_instr; else -> 0 }
+            if (id != 0) pics[k] = try { BitmapFactory.decodeResource(ctx.resources, id) } catch (e: Throwable) { null }
+        }
+        return pics[k]
     }
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private val vig = Paint()
@@ -97,8 +105,8 @@ class HomeBgDrawable(ctx: Context) : Drawable() {
     override fun draw(c: Canvas) {
         val b = bounds
         c.drawColor(Theme.BG)
-        val m = bmp ?: return
-        if (!home || b.width() <= 0 || b.height() <= 0) return
+        if (pic == 0 || b.width() <= 0 || b.height() <= 0) return
+        val m = bitmap(pic) ?: return
         // cover: scale to fill, crop the long side
         val sw = m.width.toFloat()
         val sh = m.height.toFloat()

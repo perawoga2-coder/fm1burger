@@ -244,6 +244,7 @@ class Ui(private val ctx: Context) {
     fun panel(): LinearLayout {
         val l = col()
         l.background = chamfer(Theme.PANEL, 8, Theme.LINE, 1)
+        l.setTag(R.id.burger_panel, true)        // 4.55: HomeLook.skin turns these into glass on the pages that wear the look
         l.setPadding(dp(14), dp(12), dp(14), dp(12))
         return l
     }
