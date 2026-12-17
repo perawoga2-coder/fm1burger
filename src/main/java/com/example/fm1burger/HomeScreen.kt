@@ -326,6 +326,13 @@ class HomeScreen(private val a: MainActivity) : Screen {
         followBtn.minHeight = 0
         followBtn.minimumHeight = 0
         barRow.addView(followBtn, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, ui.dp(32)).also { it.marginStart = ui.dp(6) })
+        // 4.59: a button on Home that opens the MPC page
+        val mpcBtn = ui.button("MPC") { a.showTab(MainActivity.TAB_MPC) }
+        mpcBtn.textSize = 12f
+        mpcBtn.typeface = HomeLook.orbitron(a, true)
+        mpcBtn.minHeight = 0
+        mpcBtn.minimumHeight = 0
+        barRow.addView(mpcBtn, LinearLayout.LayoutParams(ui.dp(56), ui.dp(32)).also { it.marginStart = ui.dp(10) })
         barRow.setPadding(ui.dp(4), 0, 0, ui.dp(6))
         barRow.setPadding(ui.dp(14), ui.dp(6), 0, ui.dp(4))
         body.addView(barRow, ui.fullWidth(0))
