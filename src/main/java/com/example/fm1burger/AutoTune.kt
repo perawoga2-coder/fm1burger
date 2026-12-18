@@ -8,7 +8,7 @@ import kotlin.math.roundToInt
 
 /**
  * 4.67: AUTOTUNE, the SAMPLING page's pitch correction for a voice.
- * The pitch is read about every 12 ms (YIN on a copy at a quarter of the rate, 70 .. 800 Hz), the nearest note of the
+ * The pitch is read about every 12 ms (YIN on a copy at a quarter of the rate, then refined on the full-rate copy, 70 .. 800 Hz), the nearest note of the
  * KEY and SCALE (MAJ / MIN / CHR) is the target, and a delay-line shifter (two crossfaded taps, 35 ms window) moves the voice
  * to it. [smooth]: 0 = at once (the hard robot-singer sound), 1 = slow (about 0.12 s, natural).
  * Where no pitch is found (breath, noise, silence) the voice is left as it is. One per track (audio thread).
@@ -85,7 +85,31 @@ class AutoTuneFx {
         val den = a - 2 * b + c
         val shift = if (abs(den) > 1e-6f) 0.5 * (a - c) / den else 0.0
         val lagF = best + shift.coerceIn(-0.5, 0.5)
-        return 11025.0 / lagF
+        // refine on the full-rate copy: the lag at 11 kHz is too coarse (up to 25 cents off)
+        val l0 = (lagF * 4.0).roundToInt()
+        var bestL = l0
+        var bestD = Double.MAX_VALUE
+        val ds = DoubleArray(13)
+        for (k in 0..12) {
+            val L = l0 - 6 + k
+            if (L < 28) { ds[k] = Double.MAX_VALUE; continue }
+            var sum = 0.0
+            for (i in 0 until 1024) {
+                val a2 = buf[((w - i) % size + size) % size]
+                val b2 = buf[((w - i - L) % size + size * 2) % size]
+                val df = (a2 - b2).toDouble()
+                sum += df * df
+            }
+            ds[k] = sum
+            if (sum < bestD) { bestD = sum; bestL = L }
+        }
+        val kb = bestL - (l0 - 6)
+        var sh = 0.0
+        if (kb in 1..11 && ds[kb - 1] != Double.MAX_VALUE) {
+            val dn = ds[kb - 1] - 2 * ds[kb] + ds[kb + 1]
+            if (dn > 1e-9) sh = (0.5 * (ds[kb - 1] - ds[kb + 1]) / dn).coerceIn(-0.5, 0.5)
+        }
+        return Cfg.SR / (bestL + sh)
     }
 
     fun process(x: Float, on: Boolean, key: Int, scale: Int, smooth: Float): Float {
