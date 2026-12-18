@@ -33,6 +33,9 @@ class PrepareBar(private val a: MainActivity, withTransport: Boolean, private va
     private val meterBtn: Button
     private val barBtns = ArrayList<Button>()
     private val followBtn: Button
+    // 4.69: the same length and bar buttons again, in the step dock between EDIT and PLAY
+    private var dockLen: Button? = null
+    private val dockBars = ArrayList<Button>()
     private var pageKey = ""
     /** Called when the bar shown or the pattern length changed: the page redraws its steps. */
     var onPage: (() -> Unit)? = null
@@ -127,7 +130,41 @@ class PrepareBar(private val a: MainActivity, withTransport: Boolean, private va
         }
         followBtn.visibility = if (bars > 1) View.VISIBLE else View.INVISIBLE
         ui.styleButton(followBtn, Pat.follow, Theme.TEAL)
+        styleDock()
         onPage?.invoke()
+    }
+
+    private fun styleDock() {
+        val dl = dockLen ?: return
+        val bars = Pat.bars()
+        val vb = Pat.viewBar()
+        dl.text = if (bars == 1) "1 bar" else "$bars bars"
+        ui.styleButton(dl, bars > 1, Theme.TEAL)
+        for (k in dockBars.indices) {
+            dockBars[k].visibility = if (k < bars) View.VISIBLE else View.GONE
+            ui.styleButton(dockBars[k], k == vb && bars > 1, Theme.TEAL)
+        }
+    }
+
+    /** 4.69: the pattern length and the bar buttons as a row for the step dock (one setting, like the row on the page). */
+    fun dockGroup(): LinearLayout {
+        val g = ui.row()
+        val lb = ui.button("1 bar") { a.patternLengthDialog() }
+        lb.textSize = 12f
+        dockLen = lb
+        g.addView(lb, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1.4f))
+        for (k in 0 until Pat.MAX_BARS) {
+            val b = ui.button("${k + 1}") {
+                Pat.view = k
+                Pat.follow = false
+                refreshPage()
+            }
+            b.textSize = 12f
+            dockBars.add(b)
+            g.addView(b, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 0.6f))
+        }
+        styleDock()
+        return g
     }
 
     fun refresh() {

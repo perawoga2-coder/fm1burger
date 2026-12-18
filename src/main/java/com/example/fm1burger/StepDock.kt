@@ -111,6 +111,7 @@ class StepDock(
         val hgt = ui.dp(56)
         val m = ui.dp(3)
         bar.addView(editBtn, LinearLayout.LayoutParams(0, hgt, 1.2f).also { it.setMargins(m, m, m, m) })
+        if (prep != null) bar.addView(prep.dockGroup(), LinearLayout.LayoutParams(0, hgt, 2.4f).also { it.setMargins(m, m, m, m) })
         bar.addView(playBtn, LinearLayout.LayoutParams(0, hgt, 2f).also { it.setMargins(m, m, m, m) })
         bar.addView(pBtn, LinearLayout.LayoutParams(ui.dp(60), hgt).also { it.setMargins(m, m, m, m) })
         bar.addView(upBtn, LinearLayout.LayoutParams(ui.dp(52), hgt).also { it.setMargins(m, m, m, m) })
