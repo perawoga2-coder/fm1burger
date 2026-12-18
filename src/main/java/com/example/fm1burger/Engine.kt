@@ -1311,6 +1311,7 @@ class Engine {
                     val t = tracks[i]
                     var s = renderTrack(t) * tb[i]
                     s = t.robotFx.process(s, t.robot)            // (3.44: ROBOT, off unless turned on)
+                    s = t.atuneFx.process(s, t.atune, t.atuneKey, t.atuneScale, t.atuneSmooth)  // (4.67: AUTOTUNE, off unless turned on)
                     s = t.acapFx.process(s, t.acap, t.acapMinor)  // (4.66: ACAPELLA, off unless turned on)
                     val acSide = if (t.acap > 0f) t.acapFx.side * t.acapWidth * 1.6f else 0f
                     s = t.fx.process(s, bpmNow, beatPos)
@@ -1566,6 +1567,7 @@ class Engine {
             if (trk != null) {
                 var s = renderTrack(trk) * boost
                 s = trk.robotFx.process(s, trk.robot)
+                s = trk.atuneFx.process(s, trk.atune, trk.atuneKey, trk.atuneScale, trk.atuneSmooth)
                 s = trk.acapFx.process(s, trk.acap, trk.acapMinor)
                 s = trk.fx.process(s, bpmNow, beatPos)
                 if (!trk.mute) {

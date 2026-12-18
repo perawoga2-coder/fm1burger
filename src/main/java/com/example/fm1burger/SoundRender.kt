@@ -73,8 +73,9 @@ object SoundRender {
             val inc = bpm / 60.0 / Cfg.SR
             val rob = RobotFx()
             val ac = AcapellaFx()
+            val at = AutoTuneFx()
             for (k in out.indices) {
-                out[k] = fx.process(ac.process(rob.process(if (k < x.size) x[k] else 0f, tt.robot), tt.acap, tt.acapMinor), bpm, beat)
+                out[k] = fx.process(ac.process(at.process(rob.process(if (k < x.size) x[k] else 0f, tt.robot), tt.atune, tt.atuneKey, tt.atuneScale, tt.atuneSmooth), tt.acap, tt.acapMinor), bpm, beat)
                 beat += inc
             }
             x = out
@@ -99,7 +100,7 @@ object EditBake {
         t.start > 0.001f || t.end < 0.999f || t.reverse || t.pitch != 0 || t.boostDb > 0.05f || t.micro > 0
 
     /** Any effect on (the robot is one). */
-    fun hasFx(t: Track): Boolean = t.fx.on.any { it } || t.robot > 0.001f || t.acap > 0.001f
+    fun hasFx(t: Track): Boolean = t.fx.on.any { it } || t.robot > 0.001f || t.acap > 0.001f || t.atune
 
     fun isEdited(t: Track): Boolean = hasEdit(t) || hasFx(t)
 
@@ -124,7 +125,7 @@ object EditBake {
         val nm = name(t.sampleName, edit, fx)
         val f: File = try { a.store.saveNew(nm, x, Cfg.SR) } catch (ex: Exception) { return false }
         e.setSample(i, f.name, x)
-        t.start = 0f; t.end = 1f; t.reverse = false; t.pitch = 0; t.boostDb = 0f; t.micro = 0; t.robot = 0f; t.acap = 0f
+        t.start = 0f; t.end = 1f; t.reverse = false; t.pitch = 0; t.boostDb = 0f; t.micro = 0; t.robot = 0f; t.acap = 0f; t.atune = false
         for (k in 0 until FxChain.N) t.fx.on[k] = false
         a.ui.toast("Sam Track ${i + 1}: the edits are in a new sound, ${f.nameWithoutExtension}")
         return true

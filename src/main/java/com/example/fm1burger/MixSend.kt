@@ -237,6 +237,10 @@ object MixSend {
             b.micro = a.micro
             b.robot = a.robot
             b.acap = a.acap
+            b.atune = a.atune
+            b.atuneKey = a.atuneKey
+            b.atuneScale = a.atuneScale
+            b.atuneSmooth = a.atuneSmooth
             b.acapMinor = a.acapMinor
             b.acapWidth = a.acapWidth
             b.keepPitch = a.keepPitch

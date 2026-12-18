@@ -142,6 +142,12 @@ class Track(val index: Int) {
     @Volatile var acapMinor = false
     @Volatile var acapWidth = 0.6f
     val acapFx = AcapellaFx()             // (audio thread)
+    // ---- 4.67: AUTOTUNE (the voice moves to the nearest note of KEY + SCALE; smooth 0 = at once .. 1 = slow) ----
+    @Volatile var atune = false
+    @Volatile var atuneKey = 0            // 0 = C .. 11 = B
+    @Volatile var atuneScale = 0          // 0 MAJ, 1 MIN, 2 CHR
+    @Volatile var atuneSmooth = 0.2f
+    val atuneFx = AutoTuneFx()            // (audio thread)
     val robotFx = RobotFx()               // (audio thread)
 
     /**
@@ -149,7 +155,7 @@ class Track(val index: Int) {
      * no effects, no loop or slices, the whole sound. Volume and pan stay.
      */
     fun freshSound() {
-        pitch = 0; robot = 0f; acap = 0f; micro = 0; loop = false; reverse = false; boostDb = 0f
+        pitch = 0; robot = 0f; acap = 0f; atune = false; micro = 0; loop = false; reverse = false; boostDb = 0f
         start = 0f; end = 1f
         pingPong = false; loopA = 0f; loopB = 1f; xfadeMs = 0f; fitBars = 0; keepPitch = false; slices = 0
         for (k in 0 until FxChain.N) { fx.on[k] = false; fx.a[k] = FxChain.DEF_A[k]; fx.b[k] = FxChain.DEF_B[k] }

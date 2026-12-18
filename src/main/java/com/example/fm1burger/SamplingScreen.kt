@@ -45,6 +45,9 @@ class SamplingScreen(private val a: MainActivity) : Screen {
     private lateinit var robotBtn: Button
     private lateinit var acapBtn: Button
     private lateinit var acapModeBtn: Button
+    private lateinit var atuneBtn: Button
+    private lateinit var atuneKeyBtn: Button
+    private lateinit var atuneScaleBtn: Button
     private val wave = WaveformView(a)
     private val nameText = ui.text("", 16f, Theme.TEXT, true)
     private val infoText = ui.text("", 12f, Theme.DIM)
@@ -341,6 +344,40 @@ class SamplingScreen(private val a: MainActivity) : Screen {
         acr.addView(aw.view, ui.w(1f, 3))
         ac2.addView(acr)
         fp.addView(ac2, ui.fullWidth(6))
+        // 4.67: AUTOTUNE under it: KEY, SCALE (MAJ / MIN / CHR) and how fast it moves
+        val at2 = ui.panel()
+        at2.background = ui.bg(Theme.alpha(Theme.PINK, 30), 12, Theme.PINK, 1)
+        at2.setPadding(ui.dp(10), ui.dp(6), ui.dp(10), ui.dp(6))
+        val atr = ui.row()
+        atr.gravity = Gravity.CENTER_VERTICAL
+        atuneBtn = ui.button("AUTOTUNE") {
+            val tt = t()
+            tt.atune = !tt.atune
+            refresh(); hear()
+        }
+        atuneBtn.textSize = 15f
+        atr.addView(atuneBtn, ui.w(0f, 3))
+        atuneKeyBtn = ui.button("C") {
+            val tt = t()
+            tt.atuneKey = (tt.atuneKey + 1) % 12
+            refresh(); hear()
+        }
+        atuneKeyBtn.textSize = 15f
+        atr.addView(atuneKeyBtn, ui.w(0f, 3))
+        atuneScaleBtn = ui.button("MAJ") {
+            val tt = t()
+            tt.atuneScale = (tt.atuneScale + 1) % 3
+            refresh(); hear()
+        }
+        atuneScaleBtn.textSize = 15f
+        atr.addView(atuneScaleBtn, ui.w(0f, 3))
+        val asl = ui.slider("Smooth", 100, (t().atuneSmooth * 100).toInt(), { "$it%" }) { v ->
+            t().atuneSmooth = (v / 100f).coerceIn(0f, 1f)
+        }
+        sliders.add(Pair(asl, { (t().atuneSmooth * 100).toInt() }))
+        atr.addView(asl.view, ui.w(1f, 3))
+        at2.addView(atr)
+        fp.addView(at2, ui.fullWidth(6))
         val f0 = ui.row()
         loopBtn = colored("Loop", Theme.BLUE) { t().loop = !t().loop; refresh() }
         f0.addView(loopBtn, ui.w(1f, 3))
@@ -745,6 +782,11 @@ class SamplingScreen(private val a: MainActivity) : Screen {
         ui.styleButton(robotBtn, tt.robot > 0f, Theme.PINK)
         ui.styleButton(acapBtn, tt.acap > 0f, Theme.PINK)
         acapModeBtn.text = if (tt.acapMinor) "MIN" else "MAJ"
+        ui.styleButton(atuneBtn, tt.atune, Theme.PINK)
+        atuneKeyBtn.text = arrayOf("C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B")[tt.atuneKey]
+        ui.styleButton(atuneKeyBtn, tt.atune, Theme.PINK)
+        atuneScaleBtn.text = arrayOf("MAJ", "MIN", "CHR")[tt.atuneScale]
+        ui.styleButton(atuneScaleBtn, tt.atune, Theme.PINK)
         ui.styleButton(acapModeBtn, tt.acap > 0f, Theme.PINK)
         ui.styleButton(microBtn, tt.micro > 0, c)
         for ((dv, b) in microBtns) ui.styleButton(b, tt.micro == dv, c)
