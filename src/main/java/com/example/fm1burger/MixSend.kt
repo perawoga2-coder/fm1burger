@@ -236,6 +236,9 @@ object MixSend {
             b.fitBars = a.fitBars
             b.micro = a.micro
             b.robot = a.robot
+            b.acap = a.acap
+            b.acapMinor = a.acapMinor
+            b.acapWidth = a.acapWidth
             b.keepPitch = a.keepPitch
             b.slices = a.slices
             a.sliceOf.copyInto(b.sliceOf)

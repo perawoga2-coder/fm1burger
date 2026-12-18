@@ -1311,6 +1311,8 @@ class Engine {
                     val t = tracks[i]
                     var s = renderTrack(t) * tb[i]
                     s = t.robotFx.process(s, t.robot)            // (3.44: ROBOT, off unless turned on)
+                    s = t.acapFx.process(s, t.acap, t.acapMinor)  // (4.66: ACAPELLA, off unless turned on)
+                    val acSide = if (t.acap > 0f) t.acapFx.side * t.acapWidth * 1.6f else 0f
                     s = t.fx.process(s, bpmNow, beatPos)
                     if (stemOn) {
                         val on = !t.mute && (pr < 0 || pr == i)
@@ -1318,11 +1320,11 @@ class Engine {
                         stemBuf[i][f2 + 1] = if (on) s * tr[i] * mv else 0f
                     }
                     if (!t.mute && (pr < 0 || pr == i)) {
-                        l += s * tl[i]
-                        r += s * tr[i]
+                        l += s * tl[i] + acSide
+                        r += s * tr[i] - acSide
                         if (cq && cue[i]) {
-                            cl += s * tl[i]
-                            cr += s * tr[i]
+                            cl += s * tl[i] + acSide
+                            cr += s * tr[i] - acSide
                         }
                         val ab = abs(s * t.volume)
                         if (ab > tpk[i]) tpk[i] = ab
@@ -1564,6 +1566,7 @@ class Engine {
             if (trk != null) {
                 var s = renderTrack(trk) * boost
                 s = trk.robotFx.process(s, trk.robot)
+                s = trk.acapFx.process(s, trk.acap, trk.acapMinor)
                 s = trk.fx.process(s, bpmNow, beatPos)
                 if (!trk.mute) {
                     l = s * tv

@@ -45,6 +45,10 @@ class Project(private val a: MainActivity) {
                 j.put("microLast", t.microLast)
                 j.put("robot", t.robot.toDouble())
                 j.put("robotAmt", t.robotAmt.toDouble())
+                j.put("acap", t.acap.toDouble())
+                j.put("acapAmt", t.acapAmt.toDouble())
+                j.put("acapMinor", t.acapMinor)
+                j.put("acapWidth", t.acapWidth.toDouble())
                 j.put("slices", t.slices)
                 val slo = JSONArray()
                 val slr = JSONArray()
@@ -176,6 +180,10 @@ class Project(private val a: MainActivity) {
                     t.microLast = j.optInt("microLast", 8).let { if (it in intArrayOf(1, 2, 4, 8, 16, 32)) it else 8 }
                     t.robot = j.optDouble("robot", 0.0).toFloat().coerceIn(0f, 1f)
                     t.robotAmt = j.optDouble("robotAmt", 0.6).toFloat().coerceIn(0.1f, 1f)
+                    t.acap = j.optDouble("acap", 0.0).toFloat().coerceIn(0f, 1f)
+                    t.acapAmt = j.optDouble("acapAmt", 0.6).toFloat().coerceIn(0.1f, 1f)
+                    t.acapMinor = j.optBoolean("acapMinor", false)
+                    t.acapWidth = j.optDouble("acapWidth", 0.6).toFloat().coerceIn(0f, 1f)
                     t.keepPitch = j.optBoolean("keepPitch", false)
                     t.slices = j.optInt("slices", 0).let { if (it in intArrayOf(0, 4, 8, 16)) it else 0 }
                     val slo = j.optJSONArray("sliceOf")

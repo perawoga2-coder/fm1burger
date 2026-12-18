@@ -43,6 +43,8 @@ class SamplingScreen(private val a: MainActivity) : Screen {
     private val microBtns = ArrayList<Pair<Int, Button>>()
     private lateinit var microBtn: Button
     private lateinit var robotBtn: Button
+    private lateinit var acapBtn: Button
+    private lateinit var acapModeBtn: Button
     private val wave = WaveformView(a)
     private val nameText = ui.text("", 16f, Theme.TEXT, true)
     private val infoText = ui.text("", 12f, Theme.DIM)
@@ -305,6 +307,40 @@ class SamplingScreen(private val a: MainActivity) : Screen {
         rbr.addView(rs.view, ui.w(1f, 3))
         rb2.addView(rbr)
         fp.addView(rb2, ui.fullWidth(6))
+        // 4.66: ACAPELLA next to it: the voice becomes a choir (MAJ / MIN)
+        val ac2 = ui.panel()
+        ac2.background = ui.bg(Theme.alpha(Theme.PINK, 30), 12, Theme.PINK, 1)
+        ac2.setPadding(ui.dp(10), ui.dp(6), ui.dp(10), ui.dp(6))
+        val acr = ui.row()
+        acr.gravity = Gravity.CENTER_VERTICAL
+        acapBtn = ui.button("ACAPELLA") {
+            val tt = t()
+            tt.acap = if (tt.acap > 0f) 0f else tt.acapAmt
+            refresh(); hear()
+        }
+        acapBtn.textSize = 15f
+        acr.addView(acapBtn, ui.w(0f, 3))
+        acapModeBtn = ui.button("MAJ") {
+            val tt = t()
+            tt.acapMinor = !tt.acapMinor
+            refresh(); hear()
+        }
+        acapModeBtn.textSize = 15f
+        acr.addView(acapModeBtn, ui.w(0f, 3))
+        val av = ui.slider("Voices", 100, (t().acapAmt * 100).toInt(), { "$it%" }) { v ->
+            val tt = t()
+            tt.acapAmt = (v / 100f).coerceIn(0.1f, 1f)
+            if (tt.acap > 0f) tt.acap = tt.acapAmt
+        }
+        sliders.add(Pair(av, { (t().acapAmt * 100).toInt() }))
+        acr.addView(av.view, ui.w(1f, 3))
+        val aw = ui.slider("Width", 100, (t().acapWidth * 100).toInt(), { "$it%" }) { v ->
+            t().acapWidth = (v / 100f).coerceIn(0f, 1f)
+        }
+        sliders.add(Pair(aw, { (t().acapWidth * 100).toInt() }))
+        acr.addView(aw.view, ui.w(1f, 3))
+        ac2.addView(acr)
+        fp.addView(ac2, ui.fullWidth(6))
         val f0 = ui.row()
         loopBtn = colored("Loop", Theme.BLUE) { t().loop = !t().loop; refresh() }
         f0.addView(loopBtn, ui.w(1f, 3))
@@ -707,6 +743,9 @@ class SamplingScreen(private val a: MainActivity) : Screen {
         wave.setRegion(tt.start, tt.end)
         for ((s, get) in sliders) s.set(get())
         ui.styleButton(robotBtn, tt.robot > 0f, Theme.PINK)
+        ui.styleButton(acapBtn, tt.acap > 0f, Theme.PINK)
+        acapModeBtn.text = if (tt.acapMinor) "MIN" else "MAJ"
+        ui.styleButton(acapModeBtn, tt.acap > 0f, Theme.PINK)
         ui.styleButton(microBtn, tt.micro > 0, c)
         for ((dv, b) in microBtns) ui.styleButton(b, tt.micro == dv, c)
         graph.color = c

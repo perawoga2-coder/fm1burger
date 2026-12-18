@@ -136,6 +136,12 @@ class Track(val index: Int) {
     var xfPos = 0.0                       // (audio thread) the old position faded out after a jump (no click)
     var xfLeft = 0
     @Volatile var robotAmt = 0.6f         // what the ROBOT button turns back on
+    // ---- 4.66: ACAPELLA (off = 0, else how much of the choir, 0.1 .. 1), MAJ / MIN, and WIDTH ----
+    @Volatile var acap = 0f
+    @Volatile var acapAmt = 0.6f
+    @Volatile var acapMinor = false
+    @Volatile var acapWidth = 0.6f
+    val acapFx = AcapellaFx()             // (audio thread)
     val robotFx = RobotFx()               // (audio thread)
 
     /**
@@ -143,7 +149,7 @@ class Track(val index: Int) {
      * no effects, no loop or slices, the whole sound. Volume and pan stay.
      */
     fun freshSound() {
-        pitch = 0; robot = 0f; micro = 0; loop = false; reverse = false; boostDb = 0f
+        pitch = 0; robot = 0f; acap = 0f; micro = 0; loop = false; reverse = false; boostDb = 0f
         start = 0f; end = 1f
         pingPong = false; loopA = 0f; loopB = 1f; xfadeMs = 0f; fitBars = 0; keepPitch = false; slices = 0
         for (k in 0 until FxChain.N) { fx.on[k] = false; fx.a[k] = FxChain.DEF_A[k]; fx.b[k] = FxChain.DEF_B[k] }
