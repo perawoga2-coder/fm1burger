@@ -16,8 +16,8 @@ android {
         manifestPlaceholders["inboxAuthority"] = "com.makerhip.burgerstudio.pro.inbox"
         minSdk = 23
         targetSdk = 36                                // 3.67: Google Play asks new apps for Android 16
-        versionCode = 187
-        versionName = "4.69-pro"
+        versionCode = 188
+        versionName = "4.70-pro"
         // 4.50: the FM-1's USB audio is read straight from the kernel (src/main/cpp/direct.cpp, from STACK Module)
         ndk { abiFilters += "arm64-v8a" }
     }
