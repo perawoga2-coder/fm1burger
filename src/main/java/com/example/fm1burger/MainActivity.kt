@@ -2305,7 +2305,10 @@ class MainActivity : Activity() {
     private val padGen = IntArray(Cfg.PADS)
 
     fun assignTrack(i: Int, f: File?, fresh: Boolean = false) {
-        if (fresh && f != null && i in engine.tracks.indices) engine.tracks[i].freshSound()
+        if (fresh && f != null && i in engine.tracks.indices) {
+            engine.tracks[i].freshSound()
+            for (st in engine.tracks[i].steps) st.pitch = 0      // 4.77: a new sound plays at its own pitch, not at the steps' old notes
+        }
         val gen = if (i in trackGen.indices) ++trackGen[i] else 0
         if (f == null) {
             engine.setSample(i, "", null)
