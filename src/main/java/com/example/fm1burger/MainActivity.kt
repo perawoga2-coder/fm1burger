@@ -2300,8 +2300,13 @@ class MainActivity : Activity() {
     /** 4.16: tracks whose edits are baked as soon as their sound has loaded (the start of the app). */
     val bakeAfterLoad = HashSet<Int>()
 
+    /** 4.72: counts the loads of each track / pad: a sound that finishes after a newer pick is dropped (it came to the slot in the wrong order). */
+    private val trackGen = IntArray(Cfg.TRACKS)
+    private val padGen = IntArray(Cfg.PADS)
+
     fun assignTrack(i: Int, f: File?, fresh: Boolean = false) {
         if (fresh && f != null && i in engine.tracks.indices) engine.tracks[i].freshSound()
+        val gen = if (i in trackGen.indices) ++trackGen[i] else 0
         if (f == null) {
             engine.setSample(i, "", null)
             refreshCurrent()
@@ -2310,6 +2315,7 @@ class MainActivity : Activity() {
         Thread {
             val d = store.loadEngine(f.name)
             runOnUiThread {
+                if (i in trackGen.indices && trackGen[i] != gen) return@runOnUiThread
                 if (d == null) ui.toast("Cannot read ${f.name}") else engine.setSample(i, f.name, d)
                 if (d != null && bakeAfterLoad.remove(i)) EditBake.bake(this, i)
                 refreshCurrent()
@@ -2318,6 +2324,7 @@ class MainActivity : Activity() {
     }
 
     fun assignPad(i: Int, f: File?) {
+        val gen = if (i in padGen.indices) ++padGen[i] else 0
         if (f == null) {
             engine.setPad(i, "", null)
             refreshCurrent()
@@ -2326,6 +2333,7 @@ class MainActivity : Activity() {
         Thread {
             val d = store.loadEngine(f.name)
             runOnUiThread {
+                if (i in padGen.indices && padGen[i] != gen) return@runOnUiThread
                 if (d == null) ui.toast("Cannot read ${f.name}") else {
                     engine.setPad(i, f.name, d)
                     (screens.getOrNull(TAB_MPC) as? MpcScreen)?.resetPadFx(i)
@@ -2354,9 +2362,13 @@ class MainActivity : Activity() {
                     if (i !in 0 until Cfg.PADS) continue
                     val f = files[j]
                     val d = data[j]
+                    padGen[i]++
                     if (f == null) engine.setPad(i, "", null)
                     else if (d == null) bad = f.name
-                    else engine.setPad(i, f.name, d)
+                    else {
+                        engine.setPad(i, f.name, d)
+                        (screens.getOrNull(TAB_MPC) as? MpcScreen)?.resetPadFx(i)      // 4.72: a kit's pads start clean too
+                    }
                 }
                 if (bad != null) ui.toast("Cannot read $bad")
                 refreshCurrent()
