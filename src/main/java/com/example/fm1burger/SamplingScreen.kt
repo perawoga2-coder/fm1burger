@@ -149,6 +149,8 @@ class SamplingScreen(private val a: MainActivity) : Screen {
         wp.addView(nr)
         wp.addView(infoText)
         wave.editable = true
+        wave.inset = ui.dp(26).toFloat()      // 4.73: room at both ends, and the start / end lines can be dragged (in or out)
+        wave.handles = true
         wave.onSelect = { s0, s1 ->
             val tt = t()
             if (s1 - s0 > 0.01f) {
