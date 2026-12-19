@@ -49,6 +49,10 @@ object Inst {
         else -> Theme.FAINT
     }
 
+    /** 4.74: a lane's colour: a Sampler lane takes the colour of its Sam Track (as on the SAMPLE page), the rest their own */
+    fun laneColor(t: Int, idx: Int): Int =
+        if (t == SAMPLE) Theme.TRACK_COLORS[idx.coerceIn(0, Theme.TRACK_COLORS.size - 1)] else color(t)
+
     /** How many sources of this kind the engine has (4 sample tracks, 8 drum pads, one of the rest). */
     fun slots(t: Int): Int = when (t) {
         SAMPLE -> Cfg.TRACKS
@@ -619,7 +623,7 @@ class HomeScreen(private val a: MainActivity) : Screen {
 
     private fun paintLane(i: Int) {
         val t = lanes.type[i]
-        val col = Inst.color(t)
+        val col = Inst.laneColor(t, lanes.idx[i])
         val num = numBtns[i]
         if (t == Inst.EMPTY) {
             num.background = ui.touchBg(ui.chamfer(Theme.PANEL2, 8, Theme.LINE, 1), 12, 8)
@@ -1451,7 +1455,7 @@ class LaneView(
         if (w <= 0f || h <= 0f) return
         val t = lanes.type[lane]
         val k = lanes.idx[lane]
-        val col = if (muted) Theme.FAINT else Inst.color(t)
+        val col = if (muted) Theme.FAINT else Inst.laneColor(t, k)
         val cells = steppable()
 
         p.style = Paint.Style.FILL

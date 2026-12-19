@@ -49,6 +49,7 @@ class SamplingScreen(private val a: MainActivity) : Screen {
     private lateinit var atuneKeyBtn: Button
     private lateinit var atuneScaleBtn: Button
     private val wave = WaveformView(a)
+    private lateinit var pBtn2: Button
     private val nameText = ui.text("", 16f, Theme.TEXT, true)
     private val infoText = ui.text("", 12f, Theme.DIM)
     private lateinit var recBtn: Button
@@ -415,6 +416,16 @@ class SamplingScreen(private val a: MainActivity) : Screen {
             rmr.addView(b, ui.w(1f, 2))
         }
         fp.addView(rmr, ui.fullWidth(2))
+        // 4.74: ▶ ■ and P again, under the effects: the same actions and the same state as the row over the waveform
+        val br = ui.row()
+        val play2 = ui.button("▶") { if (prep.on) prep.play() else play() }
+        val stop2 = ui.button("■") { stopAll() }
+        pBtn2 = ui.button("P") { prep.toggle(); ui.styleButton(pBtn2, prep.on, Theme.YELLOW) }
+        for (b in listOf(play2, stop2, pBtn2)) {
+            b.textSize = 24f
+            br.addView(b, LinearLayout.LayoutParams(0, ui.dp(60), 1f).also { it.setMargins(ui.dp(3), ui.dp(6), ui.dp(3), 0) })
+        }
+        fp.addView(br, ui.fullWidth(4))
         content.addView(fp, ui.fullWidth(10))
         content.addView(quick.view, ui.fullWidth(10))
         HomeLook.skin(a, content)                           // 4.54: Orbitron on the buttons, Share Tech Mono on the small texts
@@ -744,6 +755,7 @@ class SamplingScreen(private val a: MainActivity) : Screen {
 
     fun refresh() {
         prep.refresh()
+        if (::pBtn2.isInitialized) ui.styleButton(pBtn2, prep.on, Theme.YELLOW)
         takeBtn.visibility = if (a.mpcEditPad >= 0) View.VISIBLE else View.GONE
         val sel = a.sel.coerceIn(0, Cfg.TRACKS - 1)
         for ((i, b) in trackBtns.withIndex()) {
