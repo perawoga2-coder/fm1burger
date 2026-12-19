@@ -104,6 +104,22 @@ class LaneSetup {
         }
     }
 
+    /** 4.76: the lane shows instrument [t] at once (a long press on its number): a Sampler / Drum lane takes a free slot when there is one. */
+    fun set(lane: Int, t: Int) {
+        type[lane] = t
+        val n = Inst.slots(t)
+        idx[lane] = 0
+        if (n > 1) {
+            for (s in 0 until n) {
+                val used = (0 until N).any { it != lane && type[it] == t && idx[it] == s }
+                if (!used) {
+                    idx[lane] = s
+                    break
+                }
+            }
+        }
+    }
+
     fun label(lane: Int): String {
         val t = type[lane]
         return if (t == Inst.DRUM) "Drum ${Cfg.padName(idx[lane])}"
@@ -410,6 +426,8 @@ class HomeScreen(private val a: MainActivity) : Screen {
             paintLane(i)
             ui.toast("Track ${i + 1}: ${lanes.label(i)}")
         }
+        // 4.76: long press on the number: all the instruments in one box, pick one (no more tapping round)
+        num.setOnLongClickListener { pickInstrument(i); true }
         row.addView(num, LinearLayout.LayoutParams(ui.dp(40), ui.dp(48)).also { it.marginEnd = ui.dp(5) })
 
         val icon = InstIconView(a)
@@ -462,6 +480,41 @@ class HomeScreen(private val a: MainActivity) : Screen {
     }
 
     // ---------------- actions ----------------
+
+    /** 4.76: a box with every instrument of the Home page (its icon and name): one tap puts it on lane [i]. */
+    private fun pickInstrument(i: Int) {
+        val box = ui.col()
+        box.setPadding(ui.dp(12), ui.dp(12), ui.dp(12), ui.dp(12))
+        val types = (0 until Inst.COUNT).filter { it != Inst.VOICE }
+        var dlg: android.app.AlertDialog? = null
+        var r: LinearLayout? = null
+        for ((n, t) in types.withIndex()) {
+            if (n % 3 == 0) {
+                r = ui.row()
+                box.addView(r, ui.fullWidth(4))
+            }
+            val cell = ui.col()
+            cell.gravity = Gravity.CENTER_HORIZONTAL
+            val ic = InstIconView(a)
+            ic.kind = t
+            cell.addView(ic, LinearLayout.LayoutParams(ui.dp(56), ui.dp(56)))
+            val nm = ui.text(Inst.NAMES[t], 12f, if (t == lanes.type[i]) Theme.TEXT else Theme.DIM, t == lanes.type[i])
+            nm.gravity = Gravity.CENTER
+            cell.addView(nm, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+            cell.setOnClickListener {
+                lanes.set(i, t)
+                refresh()
+                ui.toast("Track ${i + 1}: ${lanes.label(i)}")
+                dlg?.dismiss()
+            }
+            r!!.addView(cell, ui.w(1f, 4))
+        }
+        dlg = android.app.AlertDialog.Builder(a)
+            .setTitle("Track ${i + 1}")
+            .setView(android.widget.ScrollView(a).also { it.addView(box) })
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
 
     /** Tap on the icon (long press on a Sampler / Drum lane): jump to the page where this instrument is made. */
     private fun openLane(i: Int) {
