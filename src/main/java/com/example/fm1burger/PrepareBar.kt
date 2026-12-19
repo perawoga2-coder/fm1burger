@@ -87,9 +87,13 @@ class PrepareBar(private val a: MainActivity, withTransport: Boolean, private va
         refresh()
     }
 
+    /** 4.75: another P button (the SAMPLE page's second row) repaints from here */
+    var onToggle: (() -> Unit)? = null
+
     /** P on / off (also from the step dock's P: one state). */
     fun toggle() {
         on = !on
+        onToggle?.invoke()
         // leaving PREPARE while this part is playing alone: stop it
         if (!on && e.playing && e.prepare == part()) e.stop()
         refresh()

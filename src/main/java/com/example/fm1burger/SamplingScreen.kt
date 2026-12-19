@@ -420,7 +420,8 @@ class SamplingScreen(private val a: MainActivity) : Screen {
         val br = ui.row()
         val play2 = ui.button("▶") { if (prep.on) prep.play() else play() }
         val stop2 = ui.button("■") { stopAll() }
-        pBtn2 = ui.button("P") { prep.toggle(); ui.styleButton(pBtn2, prep.on, Theme.YELLOW) }
+        pBtn2 = ui.button("P") { prep.toggle() }
+        prep.onToggle = { ui.styleButton(pBtn2, prep.on, Theme.YELLOW) }
         for (b in listOf(play2, stop2, pBtn2)) {
             b.textSize = 24f
             br.addView(b, LinearLayout.LayoutParams(0, ui.dp(60), 1f).also { it.setMargins(ui.dp(3), ui.dp(6), ui.dp(3), 0) })
