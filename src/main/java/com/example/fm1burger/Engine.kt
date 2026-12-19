@@ -110,6 +110,15 @@ class Engine {
     val bass = Bassline()
     val analog = AnalogSynth()
     val analogSeq = AnalogSeq(analog)
+
+    /** 4.71: the Home lanes. On a normal Play only what a lane shows plays; a part with no lane stays silent. */
+    @Volatile var laneSetup: LaneSetup? = null
+
+    private fun inLane(type: Int, idx: Int = 0): Boolean {
+        val l = laneSetup ?: return true
+        for (i in 0 until LaneSetup.N) if (l.type[i] == type && (Inst.slots(type) <= 1 || l.idx[i] == idx)) return true
+        return false
+    }
     val vocal = VocalChannel()
     val ambient = NewAmbient()
     val rhythmGtr = MetalGuitar(false)
@@ -1813,20 +1822,26 @@ class Engine {
             analogSeq.enabled = en
             return
         }
-        bass.step(s, bpmF)
-        ambient.step(s)
-        rhythmGtr.step(s)
-        riffGtr.step(s)
-        analogSeq.step(s)
-        for (p in pads) {
-            if (p.on[s] && p.data != null) {
+        if (inLane(Inst.BASS)) bass.step(s, bpmF)
+        if (inLane(Inst.AMBIENT)) ambient.step(s)
+        if (inLane(Inst.RHYTHM)) rhythmGtr.step(s)
+        if (inLane(Inst.RIFF)) riffGtr.step(s)
+        if (inLane(Inst.SYNTH)) analogSeq.step(s)
+        else {
+            val en = analogSeq.enabled
+            analogSeq.enabled = false
+            analogSeq.step(s)
+            analogSeq.enabled = en
+        }
+        for ((pi, p) in pads.withIndex()) {
+            if (p.on[s] && p.data != null && inLane(Inst.DRUM, pi)) {
                 p.gain = p.lvl[s]
                 p.hitSemis = 0
                 p.reset()
                 p.playing = true
             }
         }
-        for (t in tracks) stepTrack(t, s)
+        for (t in tracks) if (inLane(Inst.SAMPLE, t.index)) stepTrack(t, s)
     }
 
     /** One step of a sample track: a loop restarts on its bar, a step plays the sample (or its slice). */

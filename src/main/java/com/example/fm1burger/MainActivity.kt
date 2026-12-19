@@ -152,6 +152,7 @@ class MainActivity : Activity() {
         ui = Ui(this)
         store = Store(this)
         engine = Engine()
+        engine.laneSetup = lanes
         recorder = Recorder(this)
         midi = MidiLink(this, engine)
         project = Project(this)
