@@ -2201,7 +2201,7 @@ class MainActivity : Activity() {
      * 3.16: choose a sound from anywhere: the Maker Bank (by category), this device's files,
      * a sampler track's sound, the built-in kits, or nothing.
      */
-    fun pickSound(title: String, emptyLabel: String = "(empty this pad)", cb: (File?) -> Unit) {
+    fun pickSound(title: String, emptyLabel: String = "(empty this pad)", hear: Boolean = false, cb: (File?) -> Unit) {
         val items = arrayOf(
             "Maker Bank…",
             "Browse this device (files, downloads, SD card)…",
@@ -2213,7 +2213,7 @@ class MainActivity : Activity() {
             .setTitle(title)
             .setItems(items) { _, w ->
                 when (w) {
-                    0 -> pickFromBank(title, cb)
+                    0 -> pickFromBank(title, hear, cb)
                     1 -> {
                         importCb = cb
                         importFiles(false)
@@ -2225,10 +2225,11 @@ class MainActivity : Activity() {
                         } else {
                             AlertDialog.Builder(this)
                                 .setTitle(title)
-                                .setItems(Array(ts.size) { "Sam Track ${ts[it] + 1}: " + engine.tracks[ts[it]].sampleName.removeSuffix(".wav") }) { _, k ->
-                                    cb(store.file(engine.tracks[ts[k]].sampleName))
+                                .also { b ->
+                                    val labels = Array(ts.size) { "Sam Track ${ts[it] + 1}: " + engine.tracks[ts[it]].sampleName.removeSuffix(".wav") }
+                                    if (hear) hearList(title, ts.map { store.file(engine.tracks[it].sampleName) }, labels, cb)
+                                    else b.setItems(labels) { _, k -> cb(store.file(engine.tracks[ts[k]].sampleName)) }.show()
                                 }
-                                .show()
                         }
                     }
                     3 -> {
@@ -2240,10 +2241,12 @@ class MainActivity : Activity() {
                             val files = names.map { store.file(RockKit.fileName(it)) } + DrumKit.names.map { store.file(DrumKit.fileName(it)) }
                             val ok = files.filter { it.exists() }
                             runOnUiThread {
+                                val kl = Array(ok.size) { ok[it].nameWithoutExtension.removePrefix("Drum_").replace('_', ' ') }
                                 if (ok.isEmpty()) ui.toast("Could not make the kits")
+                                else if (hear) hearList(title, ok, kl, cb)
                                 else AlertDialog.Builder(this)
                                     .setTitle(title)
-                                    .setItems(Array(ok.size) { ok[it].nameWithoutExtension.removePrefix("Drum_").replace('_', ' ') }) { _, k -> cb(ok[k]) }
+                                    .setItems(kl) { _, k -> cb(ok[k]) }
                                     .show()
                             }
                         }.start()
@@ -2254,7 +2257,7 @@ class MainActivity : Activity() {
             .show()
     }
 
-    private fun pickFromBank(title: String, cb: (File?) -> Unit) {
+    private fun pickFromBank(title: String, hear: Boolean, cb: (File?) -> Unit) {
         val all = store.list()
         if (all.isEmpty()) {
             ui.toast("The Maker Bank is empty. Record or import a sound first.")
@@ -2266,12 +2269,47 @@ class MainActivity : Activity() {
             .setTitle("$title · category")
             .setItems(labels) { _, w ->
                 val files = if (w == 0) all else store.listCat(cats[w - 1])
-                AlertDialog.Builder(this)
+                val names = Array(files.size) { files[it].nameWithoutExtension }
+                if (hear) hearList(if (w == 0) "All" else cats[w - 1], files, names, cb)
+                else AlertDialog.Builder(this)
                     .setTitle(if (w == 0) "All" else cats[w - 1])
-                    .setItems(Array(files.size) { files[it].nameWithoutExtension }) { _, k -> cb(files[k]) }
+                    .setItems(names) { _, k -> cb(files[k]) }
                     .show()
             }
             .show()
+    }
+
+    private var hearGen = 0
+
+    /** 4.79: a list where a tap HEARS the sound; LOAD takes the one that was heard last (Cancel: nothing) */
+    private fun hearList(title: String, files: List<File>, labels: Array<String>, cb: (File?) -> Unit) {
+        var sel = -1
+        val dlg = AlertDialog.Builder(this)
+            .setTitle(title)
+            .setSingleChoiceItems(labels, -1) { _, k ->
+                sel = k
+                val my = ++hearGen
+                val f = files[k]
+                Thread {
+                    val d = store.loadEngine(f.name)
+                    runOnUiThread { if (my == hearGen && d != null) engine.previewPlay(d) }
+                }.start()
+            }
+            .setPositiveButton("LOAD", null)
+            .setNegativeButton("Cancel", null)
+            .create()
+        dlg.setOnShowListener {
+            dlg.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                if (sel < 0) ui.toast("Tap a name to hear it first")
+                else {
+                    hearGen++
+                    dlg.dismiss()
+                    cb(files[sel])
+                }
+            }
+        }
+        dlg.setOnDismissListener { hearGen++ }
+        dlg.show()
     }
 
     /** The L button: load a sample into a track from the library, or from this device. */

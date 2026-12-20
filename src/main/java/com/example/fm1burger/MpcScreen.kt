@@ -319,7 +319,7 @@ class MpcScreen(private val a: MainActivity) : Screen {
 
     private fun load() {
         val ti = a.sel
-        a.pickSound("Load into Sam Track ${ti + 1}", "(empty this track)") { f -> a.assignTrack(ti, f, fresh = true) }
+        a.pickSound("Load into Sam Track ${ti + 1}", "(empty this track)", hear = true) { f -> a.assignTrack(ti, f, fresh = true) }
     }
 
     private fun clear() {
@@ -639,7 +639,7 @@ class MpcScreen(private val a: MainActivity) : Screen {
         stopRepeat()
         val files = a.store.list()
         if (files.isEmpty()) {
-            a.pickSound("Sound for pad ${Cfg.padName(q)}") { f ->
+            a.pickSound("Sound for pad ${Cfg.padName(q)}", hear = true) { f ->
                 a.assignPad(q, f)
                 main.postDelayed({ onShow() }, 300)
             }
@@ -660,7 +660,7 @@ class MpcScreen(private val a: MainActivity) : Screen {
             .setPositiveButton("TAKE", null)
             .setNeutralButton("MORE…") { _, _ ->
                 e.previewStop()
-                a.pickSound("Sound for pad ${Cfg.padName(q)}") { f ->
+                a.pickSound("Sound for pad ${Cfg.padName(q)}", hear = true) { f ->
                     a.assignPad(q, f)
                     main.postDelayed({ onShow() }, 300)
                 }
