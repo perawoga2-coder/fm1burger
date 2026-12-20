@@ -49,6 +49,7 @@ class MpcScreen(private val a: MainActivity) : Screen {
 
     // the sample strip
     private val wave = WaveformView(a)
+    private val chop = ChopBar(a, wave) { a.sel }
     private val nameText = TextView(a)
     private lateinit var loopBtn: Button
     private lateinit var revBtn: Button
@@ -241,6 +242,7 @@ class MpcScreen(private val a: MainActivity) : Screen {
 
         body.addView(right, lp(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         box.addView(body)
+        box.addView(chop.view, lp(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
         return box
     }
 
@@ -405,6 +407,7 @@ class MpcScreen(private val a: MainActivity) : Screen {
         }
         wave.color = CYAN
         wave.setRegion(tt.start, tt.end)
+        chop.refresh()
         paintBtn(loopBtn, GREENN, tt.micro > 0)
         paintBtn(revBtn, VIOLET, tt.reverse)
         for ((dv, b) in microBtns) paintBtn(b, CYAN, tt.micro == dv)

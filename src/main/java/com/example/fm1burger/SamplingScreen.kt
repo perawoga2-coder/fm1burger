@@ -49,6 +49,7 @@ class SamplingScreen(private val a: MainActivity) : Screen {
     private lateinit var atuneKeyBtn: Button
     private lateinit var atuneScaleBtn: Button
     private val wave = WaveformView(a)
+    private val chop = ChopBar(a, wave) { a.sel }
     private lateinit var pBtn2: Button
     private val nameText = ui.text("", 16f, Theme.TEXT, true)
     private val infoText = ui.text("", 12f, Theme.DIM)
@@ -174,6 +175,7 @@ class SamplingScreen(private val a: MainActivity) : Screen {
             }
         }
         wp.addView(wave, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(150)).also { it.topMargin = ui.dp(6) })
+        wp.addView(chop.view, ui.fullWidth(0))
         val trimRow = ui.row()
         addSlider(trimRow, "Start", { (t().start * 1000).toInt() }, 1000, { "${it / 10}.${it % 10}%" }) { v ->
             val tt = t(); tt.start = min(v / 1000f, tt.end - 0.005f); wave.setRegion(tt.start, tt.end)
@@ -794,6 +796,7 @@ class SamplingScreen(private val a: MainActivity) : Screen {
         wave.color = c
         wave.setRegion(tt.start, tt.end)
         for ((s, get) in sliders) s.set(get())
+        chop.refresh()
         ui.styleButton(robotBtn, tt.robot > 0f, Theme.PINK)
         ui.styleButton(acapBtn, tt.acap > 0f, Theme.PINK)
         acapModeBtn.text = if (tt.acapMinor) "MIN" else "MAJ"

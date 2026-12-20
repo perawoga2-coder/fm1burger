@@ -19,6 +19,11 @@ class WaveformView(ctx: Context) : View(ctx) {
     var inset = 0f
     var handles = false
     var onSelect: ((Float, Float) -> Unit)? = null
+
+    /** 4.82 CHOP: the cut lines (fractions of the whole sound, sorted); a tap adds / takes out, a drag moves, a hold = a piece */
+    var chopOn = false
+    var chopCuts: ArrayList<Float>? = null
+    var onChopHold: ((Float, Float) -> Unit)? = null
     /** 3.47: when set, the part being selected is reported while the finger moves (it becomes the part kept at once) */
     var onLive: ((Float, Float) -> Unit)? = null
     var color = Theme.ACCENT
@@ -108,6 +113,31 @@ class WaveformView(ctx: Context) : View(ctx) {
             paint.color = if (inside) color else Theme.DIM
             c.drawLine((ins + x).toFloat(), mid - mx[x] * mid * 0.95f, (ins + x).toFloat(), mid - mn[x] * mid * 0.95f - 1f, paint)
         }
+        val cc = chopCuts
+        if (chopOn && cc != null) {
+            val lw = 3f * resources.displayMetrics.density
+            val edges = ArrayList<Float>()
+            edges.add(regA)
+            for (v in cc) if (v > regA && v < regB) edges.add(v)
+            edges.add(regB)
+            paint.textSize = 12f * resources.displayMetrics.density
+            for (k in 0 until edges.size - 1) {
+                if (k % 2 == 1) {
+                    paint.color = Color.argb(40, 255, 61, 139)
+                    c.drawRect(ins + edges[k] * ew, 0f, ins + edges[k + 1] * ew, h.toFloat(), paint)
+                }
+                paint.color = Color.WHITE
+                val tx = ins + (edges[k] + edges[k + 1]) / 2f * ew
+                c.drawText("${k + 1}", tx - paint.measureText("${k + 1}") / 2f, paint.textSize + 2f, paint)
+            }
+            for (k in 1 until edges.size - 1) {
+                val x = ins + edges[k] * ew
+                paint.color = Color.argb(80, 255, 61, 139)
+                c.drawRect(x - lw * 2.2f, 0f, x + lw * 2.2f, h.toFloat(), paint)
+                paint.color = Color.parseColor("#FF3D8B")
+                c.drawRect(x - lw / 2f, 0f, x + lw / 2f, h.toFloat(), paint)
+            }
+        }
         if (hasSelection()) {
             paint.color = Color.argb(70, 255, 255, 255)
             c.drawRect(ins + selA * ew, 0f, ins + selB * ew, h.toFloat(), paint)
@@ -135,8 +165,77 @@ class WaveformView(ctx: Context) : View(ctx) {
     private var anchor = 0f
     private var drag = 0          // 0 = a new selection, 1 = the start line, 2 = the end line
 
+    private var chopDrag = -1
+    private var chopMoved = false
+    private var chopHeld = false
+    private var chopDownX = 0f
+    private var chopDownF = 0f
+    private val chopHold = Runnable {
+        chopHeld = true
+        val cc = chopCuts ?: return@Runnable
+        val edges = ArrayList<Float>()
+        edges.add(regA)
+        for (v in cc) if (v > regA && v < regB) edges.add(v)
+        edges.add(regB)
+        for (k in 0 until edges.size - 1) if (chopDownF >= edges[k] && chopDownF <= edges[k + 1]) {
+            performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
+            onChopHold?.invoke(edges[k], edges[k + 1])
+            break
+        }
+    }
+
+    private fun chopTouch(e: MotionEvent): Boolean {
+        val cc = chopCuts ?: return false
+        val ins = inset.toInt().coerceAtLeast(0)
+        val ew = max(1, width - 2 * ins)
+        val f = ((e.x - ins) / ew).coerceIn(0f, 1f)
+        val dp = resources.displayMetrics.density
+        when (e.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                parent?.requestDisallowInterceptTouchEvent(true)
+                cc.removeAll { it <= regA || it >= regB }
+                chopMoved = false
+                chopHeld = false
+                chopDownX = e.x
+                chopDownF = f
+                chopDrag = -1
+                var best = 30f * dp
+                for (k in cc.indices) {
+                    val dx = abs(e.x - (ins + cc[k] * ew))
+                    if (dx < best) { best = dx; chopDrag = k }
+                }
+                postDelayed(chopHold, 550)
+            }
+            MotionEvent.ACTION_MOVE -> {
+                if (!chopMoved && abs(e.x - chopDownX) > 10f * dp) {
+                    chopMoved = true
+                    removeCallbacks(chopHold)
+                }
+                if (chopMoved && chopDrag in cc.indices) {
+                    val lo = (if (chopDrag > 0) cc[chopDrag - 1] else regA) + 0.004f
+                    val hi = (if (chopDrag < cc.size - 1) cc[chopDrag + 1] else regB) - 0.004f
+                    if (hi > lo) cc[chopDrag] = f.coerceIn(lo, hi)
+                    invalidate()
+                }
+            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                removeCallbacks(chopHold)
+                if (e.actionMasked == MotionEvent.ACTION_UP && !chopMoved && !chopHeld) {
+                    if (chopDrag in cc.indices) cc.removeAt(chopDrag)
+                    else if (f > regA + 0.004f && f < regB - 0.004f) {
+                        cc.add(f)
+                        cc.sort()
+                    }
+                    invalidate()
+                }
+            }
+        }
+        return true
+    }
+
     override fun onTouchEvent(e: MotionEvent): Boolean {
         if (!editable) return false
+        if (chopOn) return chopTouch(e)
         val ins = inset.toInt().coerceAtLeast(0)
         val ew = max(1, width - 2 * ins)
         val f = ((e.x - ins) / ew).coerceIn(0f, 1f)
