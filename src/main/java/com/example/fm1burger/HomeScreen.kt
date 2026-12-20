@@ -283,6 +283,55 @@ class HomeScreen(private val a: MainActivity) : Screen {
     private val tieBtn: Button
     private val noteBtn: Button
     private var seenPage = -1L
+    private lateinit var fxTab: Button
+    private val fxPanel = ui.panel()
+    private var fxOpen = false
+
+    /** 4.78: MASTER FX: EQ (LOW MID HIGH), FILTER, ECHO, ROOM, DRIVE and BYP on the whole mix */
+    private fun buildFxPanel() {
+        val m = e.mfx
+        fxPanel.visibility = View.GONE
+        fxPanel.setPadding(ui.dp(10), ui.dp(8), ui.dp(10), ui.dp(8))
+        val head = ui.row()
+        head.addView(ui.text("MASTER FX", 14f, Theme.ACCENT, true), ui.w(1f, 0))
+        val byp = ui.button("BYP") { }
+        byp.minHeight = 0
+        byp.minimumHeight = 0
+        byp.setOnClickListener {
+            m.bypass = !m.bypass
+            ui.styleButton(byp, m.bypass, Theme.PINK)
+            fxTab.alpha = if (m.bypass) 0.6f else 1f
+        }
+        ui.styleButton(byp, m.bypass, Theme.PINK)
+        head.addView(byp, LinearLayout.LayoutParams(ui.dp(64), ui.dp(34)))
+        fxPanel.addView(head, ui.fullWidth(2))
+        fun db(n: Int) = if (n > 0) "+$n dB" else "$n dB"
+        fun add(name: String, max: Int, v: Int, fmt: (Int) -> String, set: (Int) -> Unit) {
+            val sr = ui.slider(name, max, v, fmt) { set(it); m.apply() }
+            fxPanel.addView(sr.view, ui.fullWidth(0))
+        }
+        add("LOW", 24, m.lowDb + 12, { db(it - 12) }) { m.lowDb = it - 12 }
+        add("MID", 24, m.midDb + 12, { db(it - 12) }) { m.midDb = it - 12 }
+        add("HIGH", 24, m.highDb + 12, { db(it - 12) }) { m.highDb = it - 12 }
+        add("FILTER", 200, m.filter + 100, { val f = it - 100; if (f < 0) "LP ${-f}" else if (f > 0) "HP $f" else "off" }) { m.filter = it - 100 }
+        add("ECHO", 100, m.echo, { if (it == 0) "off" else "$it%" }) { m.echo = it }
+        add("ROOM", 100, m.room, { if (it == 0) "off" else "$it%" }) { m.room = it }
+        add("DRIVE", 100, m.drive, { if (it == 0) "off" else "$it%" }) { m.drive = it }
+        HomeLook.skin(a, fxPanel)
+    }
+
+    private fun toggleFxPanel() {
+        fxOpen = !fxOpen
+        ui.styleButton(fxTab, fxOpen, Theme.ACCENT)
+        if (fxOpen) {
+            fxPanel.visibility = View.VISIBLE
+            fxPanel.measure(View.MeasureSpec.makeMeasureSpec(ui.dp(300), View.MeasureSpec.EXACTLY), View.MeasureSpec.UNSPECIFIED)
+            fxPanel.translationY = -fxPanel.measuredHeight.toFloat()
+            fxPanel.animate().translationY(0f).setDuration(180).start()
+        } else {
+            fxPanel.animate().translationY(-fxPanel.height.toFloat()).setDuration(160).withEndAction { fxPanel.visibility = View.GONE }.start()
+        }
+    }
 
     init {
         // 3.23: the name, the version, the hint and Reset lanes are in the page bar's row (MainActivity); the lanes
@@ -357,6 +406,14 @@ class HomeScreen(private val a: MainActivity) : Screen {
         mpcBtn.minimumHeight = 0
         mpcBtn.setPadding(0, 0, 0, 0)
         barRow.addView(mpcBtn, LinearLayout.LayoutParams(ui.dp(96), ui.dp(44)).also { it.marginStart = ui.dp(12) })
+        // 4.78: the FX tab in the top right; its panel slides down over the lanes' right side
+        barRow.addView(View(a), LinearLayout.LayoutParams(0, 1, 1f))
+        fxTab = ui.button("FX") { toggleFxPanel() }
+        fxTab.minHeight = 0
+        fxTab.minimumHeight = 0
+        fxTab.textSize = 15f
+        fxTab.typeface = HomeLook.orbitron(a, true)
+        barRow.addView(fxTab, LinearLayout.LayoutParams(ui.dp(64), ui.dp(36)).also { it.marginEnd = ui.dp(14) })
         barRow.setPadding(ui.dp(4), 0, 0, ui.dp(6))
         barRow.setPadding(ui.dp(14), ui.dp(6), 0, ui.dp(4))
         body.addView(barRow, ui.fullWidth(0))
@@ -365,6 +422,9 @@ class HomeScreen(private val a: MainActivity) : Screen {
         root.addView(sheet.view, android.widget.FrameLayout.LayoutParams(-1, ui.dp(200), android.view.Gravity.TOP).also {
             it.setMargins(ui.dp(10), ui.dp(6), ui.dp(10), 0)
         })
+        buildFxPanel()
+        root.addView(fxPanel, android.widget.FrameLayout.LayoutParams(ui.dp(300), android.widget.FrameLayout.LayoutParams.WRAP_CONTENT,
+            android.view.Gravity.TOP or android.view.Gravity.END).also { it.topMargin = ui.dp(56); it.marginEnd = ui.dp(12) })
         sheet.onClose = { closeSheet() }
         root.addOnLayoutChangeListener { _, _, t, _, b, _, _, _, _ ->
             val h = ((b - t) / 3).coerceAtLeast(ui.dp(170))

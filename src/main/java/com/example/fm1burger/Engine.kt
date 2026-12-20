@@ -589,6 +589,9 @@ class Engine {
     /** 4.58 SWING: the odd steps of a bar wait this many ticks (6 ticks = one step): 0 .. 3 */
     /** 4.64 SNIP: while it is 4 / 8 / 16 / 32 the master loops the last 1/4 .. 1/32 of a note (0 = off) */
     @Volatile var snipDiv = 0
+
+    /** 4.78: the master effects panel of Home */
+    val mfx = MasterFx()
     private val snipBufL = FloatArray(Cfg.SR * 2)
     private val snipBufR = FloatArray(Cfg.SR * 2)
     private var snipW = 0
@@ -1439,6 +1442,13 @@ class Engine {
                     val kv = keyBuf[f] * KEYS_LEVEL
                     l += kv
                     r += kv
+                }
+                // 4.78: Home's master effects, on the mix less the CUE sources (the CUE keeps its own sound)
+                if (mfx.active) {
+                    val xl = l - cl
+                    val xr = r - cr
+                    l = mfx.process(0, xl, bpmF) + cl
+                    r = mfx.process(1, xr, bpmF) + cr
                 }
                 // 3.59: the master's limiter, on the whole mix at MASTER (the CUE outputs get the same gain)
                 // 3.61: a non-finite sample (an unstable filter, say) is not followed, and the follower sees at most
