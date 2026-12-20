@@ -2318,7 +2318,7 @@ class MainActivity : Activity() {
         val items = ArrayList<String>()
         items.add("Browse this device (files, downloads, SD card)...")
         items.add("(empty this slot)")
-        for (f in files) items.add(f.name)
+        items.add("The sounds in the list (tap to hear, then LOAD)...")      // 4.81
         AlertDialog.Builder(this)
             .setTitle("Load into track ${i + 1}")
             .setItems(items.toTypedArray()) { _, which ->
@@ -2328,7 +2328,9 @@ class MainActivity : Activity() {
                         importFiles(false)
                     }
                     1 -> assignTrack(i, null)
-                    else -> assignTrack(i, files[which - 2], fresh = true)
+                    else -> hearList("Load into track ${i + 1}", files, Array(files.size) { files[it].nameWithoutExtension }) { f ->
+                        if (f != null) assignTrack(i, f, fresh = true)
+                    }
                 }
             }
             .show()
