@@ -284,6 +284,11 @@ class HomeScreen(private val a: MainActivity) : Screen {
     private val noteBtn: Button
     private var seenPage = -1L
     private lateinit var fxTab: Button
+    private lateinit var bankTab: Button
+    private val bankPanel = ui.panel()
+    private var bankOpen = false
+    private var bankSel: java.io.File? = null
+    private var bankGen = 0
     private val fxPanel = ui.panel()
     private var fxOpen = false
 
@@ -320,7 +325,125 @@ class HomeScreen(private val a: MainActivity) : Screen {
         HomeLook.skin(a, fxPanel)
     }
 
+    private fun slide(p: View, show: Boolean, w: Int) {
+        if (show) {
+            p.visibility = View.VISIBLE
+            p.measure(View.MeasureSpec.makeMeasureSpec(ui.dp(w), View.MeasureSpec.EXACTLY), View.MeasureSpec.UNSPECIFIED)
+            p.translationY = -p.measuredHeight.toFloat()
+            p.animate().translationY(0f).setDuration(180).start()
+        } else {
+            p.animate().translationY(-p.height.toFloat()).setDuration(160).withEndAction { p.visibility = View.GONE }.start()
+        }
+    }
+
+    /** 4.83: the Maker Bank as a panel: a group, a name to hear, then the lane number to put it on */
+    private fun buildBankPanel() {
+        bankPanel.visibility = View.GONE
+        bankPanel.setPadding(ui.dp(10), ui.dp(8), ui.dp(10), ui.dp(8))
+        bankPanel.addView(ui.text("MAKER BANK", 14f, Theme.ACCENT, true), ui.fullWidth(2))
+    }
+
+    private fun fillBankPanel() {
+        bankPanel.removeAllViews()
+        bankPanel.addView(ui.text("MAKER BANK", 14f, Theme.ACCENT, true), ui.fullWidth(2))
+        val all = a.store.list()
+        if (all.isEmpty()) {
+            bankPanel.addView(ui.text("empty", 12f, Theme.DIM), ui.fullWidth(0))
+            return
+        }
+        val cats = Store.CATS.filter { c -> all.any { a.store.categoryOf(it.name) == c } }
+        val chips = ui.row()
+        val hs = android.widget.HorizontalScrollView(a)
+        hs.isHorizontalScrollBarEnabled = false
+        hs.addView(chips)
+        bankPanel.addView(hs, ui.fullWidth(2))
+        val list = android.widget.ListView(a)
+        val shown = ArrayList<java.io.File>()
+        val names = ArrayList<String>()
+        val adapter = object : android.widget.ArrayAdapter<String>(a, android.R.layout.simple_list_item_1, names) {
+            override fun getView(position: Int, convertView: View?, parent: android.view.ViewGroup): View {
+                val v = super.getView(position, convertView, parent) as android.widget.TextView
+                v.textSize = 14f
+                val on = shown.getOrNull(position) == bankSel
+                v.setTextColor(if (on) Theme.GREEN else Theme.TEXT)
+                v.setBackgroundColor(if (on) Theme.alpha(Theme.GREEN, 40) else android.graphics.Color.TRANSPARENT)
+                return v
+            }
+        }
+        list.adapter = adapter
+        list.setOnItemClickListener { _, _, pos, _ ->
+            val f = shown.getOrNull(pos) ?: return@setOnItemClickListener
+            bankSel = f
+            adapter.notifyDataSetChanged()
+            val my = ++bankGen
+            Thread {
+                val d = a.store.loadEngine(f.name)
+                a.runOnUiThread { if (my == bankGen && d != null) e.previewPlay(d) }
+            }.start()
+        }
+        val chipBtns = ArrayList<Button>()
+        var cur = -1
+        fun load(k: Int) {
+            cur = k
+            shown.clear()
+            shown.addAll(if (k < 0) all else a.store.listCat(cats[k]))
+            names.clear()
+            names.addAll(shown.map { it.nameWithoutExtension })
+            adapter.notifyDataSetChanged()
+            for ((i, b) in chipBtns.withIndex()) ui.styleButton(b, i - 1 == k, Theme.NEON)
+        }
+        val labels = listOf("All") + cats
+        for ((i, n) in labels.withIndex()) {
+            val b = ui.button(n) { load(i - 1) }
+            b.textSize = 12f
+            b.minHeight = 0
+            b.minimumHeight = 0
+            chipBtns.add(b)
+            chips.addView(b, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, ui.dp(34)).also { it.setMargins(0, 0, ui.dp(4), 0) })
+        }
+        bankPanel.addView(list, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(230)))
+        // the lanes that take a sound: tap a number and the heard sound goes there
+        bankPanel.addView(ui.text("TO TRACK", 12f, Theme.DIM), ui.fullWidth(2))
+        val lh = android.widget.HorizontalScrollView(a)
+        lh.isHorizontalScrollBarEnabled = false
+        val lr = ui.row()
+        lh.addView(lr)
+        for (i in 0 until LaneSetup.N) {
+            val t = lanes.type[i]
+            if (t != Inst.SAMPLE && t != Inst.DRUM) continue
+            val b = ui.button("${i + 1}") {
+                val f = bankSel
+                if (f == null || !f.exists()) ui.toast("Tap a name first")
+                else {
+                    if (lanes.type[i] == Inst.DRUM) a.assignPad(lanes.idx[i], f) else a.assignTrack(lanes.idx[i], f, fresh = true)
+                    ui.toast("Track ${i + 1}: ${f.nameWithoutExtension}")
+                }
+            }
+            b.textSize = 14f
+            b.minHeight = 0
+            b.minimumHeight = 0
+            lr.addView(b, LinearLayout.LayoutParams(ui.dp(46), ui.dp(40)).also { it.setMargins(0, ui.dp(2), ui.dp(4), 0) })
+        }
+        if (lr.childCount == 0) lr.addView(ui.text("no Sampler / Drum lane (hold a lane number)", 12f, Theme.DIM))
+        bankPanel.addView(lh, ui.fullWidth(0))
+        load(-1)
+    }
+
+    private fun toggleBankPanel() {
+        if (!bankOpen) {
+            if (fxOpen) toggleFxPanel()
+            fillBankPanel()
+        } else {
+            bankGen++
+            e.previewStop()
+        }
+        bankOpen = !bankOpen
+        ui.styleButton(bankTab, bankOpen, Theme.ACCENT)
+        slide(bankPanel, bankOpen, 330)
+    }
+
     private fun toggleFxPanel() {
+        if (!fxOpen && bankOpen) toggleBankPanel()
         fxOpen = !fxOpen
         ui.styleButton(fxTab, fxOpen, Theme.ACCENT)
         if (fxOpen) {
@@ -414,6 +537,13 @@ class HomeScreen(private val a: MainActivity) : Screen {
         fxTab.textSize = 15f
         fxTab.typeface = HomeLook.orbitron(a, true)
         barRow.addView(fxTab, LinearLayout.LayoutParams(ui.dp(64), ui.dp(36)).also { it.marginEnd = ui.dp(14) })
+        // 4.83: BANK slides down the same way: hear the Maker Bank's sounds and put one on a lane, Home stays behind it
+        bankTab = ui.button("BANK") { toggleBankPanel() }
+        bankTab.minHeight = 0
+        bankTab.minimumHeight = 0
+        bankTab.textSize = 15f
+        bankTab.typeface = HomeLook.orbitron(a, true)
+        barRow.addView(bankTab, LinearLayout.LayoutParams(ui.dp(76), ui.dp(36)).also { it.marginEnd = ui.dp(8); it.setMargins(0, 0, ui.dp(8), 0) })
         barRow.setPadding(ui.dp(4), 0, 0, ui.dp(6))
         barRow.setPadding(ui.dp(14), ui.dp(6), 0, ui.dp(4))
         body.addView(barRow, ui.fullWidth(0))
@@ -423,6 +553,9 @@ class HomeScreen(private val a: MainActivity) : Screen {
             it.setMargins(ui.dp(10), ui.dp(6), ui.dp(10), 0)
         })
         buildFxPanel()
+        buildBankPanel()
+        root.addView(bankPanel, android.widget.FrameLayout.LayoutParams(ui.dp(330), android.widget.FrameLayout.LayoutParams.WRAP_CONTENT,
+            android.view.Gravity.TOP or android.view.Gravity.END).also { it.topMargin = ui.dp(56); it.marginEnd = ui.dp(12) })
         root.addView(fxPanel, android.widget.FrameLayout.LayoutParams(ui.dp(300), android.widget.FrameLayout.LayoutParams.WRAP_CONTENT,
             android.view.Gravity.TOP or android.view.Gravity.END).also { it.topMargin = ui.dp(56); it.marginEnd = ui.dp(12) })
         sheet.onClose = { closeSheet() }
