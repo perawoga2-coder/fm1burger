@@ -2201,7 +2201,7 @@ class MainActivity : Activity() {
      * 3.16: choose a sound from anywhere: the Maker Bank (by category), this device's files,
      * a sampler track's sound, the built-in kits, or nothing.
      */
-    fun pickSound(title: String, emptyLabel: String = "(empty this pad)", hear: Boolean = false, cb: (File?) -> Unit) {
+    fun pickSound(title: String, emptyLabel: String = "(empty this pad)", hear: Boolean = true, cb: (File?) -> Unit) {
         val items = arrayOf(
             "Maker Bank…",
             "Browse this device (files, downloads, SD card)…",
