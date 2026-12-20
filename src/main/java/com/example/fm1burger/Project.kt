@@ -41,6 +41,8 @@ class Project(private val a: MainActivity) {
                 j.put("xfadeMs", t.xfadeMs.toDouble())
                 j.put("fitBars", t.fitBars)
                 j.put("keepPitch", t.keepPitch)
+                j.put("speed", t.speed.toDouble())
+                j.put("speedKeep", t.speedKeep)
                 j.put("micro", t.micro)
                 j.put("microLast", t.microLast)
                 j.put("robot", t.robot.toDouble())
@@ -193,6 +195,8 @@ class Project(private val a: MainActivity) {
                     t.atuneSmooth = j.optDouble("atuneSmooth", 0.2).toFloat().coerceIn(0f, 1f)
                     t.acapWidth = j.optDouble("acapWidth", 0.6).toFloat().coerceIn(0f, 1f)
                     t.keepPitch = j.optBoolean("keepPitch", false)
+                    t.speed = j.optDouble("speed", 1.0).toFloat().coerceIn(0.5f, 2f)
+                    t.speedKeep = j.optBoolean("speedKeep", false)
                     t.slices = j.optInt("slices", 0).let { if (it in intArrayOf(0, 4, 8, 16)) it else 0 }
                     val slo = j.optJSONArray("sliceOf")
                     val slr = j.optJSONArray("sliceRev")

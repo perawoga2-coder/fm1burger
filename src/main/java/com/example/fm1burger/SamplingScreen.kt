@@ -60,6 +60,7 @@ class SamplingScreen(private val a: MainActivity) : Screen {
     private lateinit var fm1Box: CheckBox
     private lateinit var loopBtn: Button
     private lateinit var revBtn: Button
+    private lateinit var keepBtn: Button
     private lateinit var echoBtn: Button
     private lateinit var muteBtn: Button
     private val roomBtns = ArrayList<Button>()
@@ -396,6 +397,12 @@ class SamplingScreen(private val a: MainActivity) : Screen {
         addSlider(f1, "Pan", { ((t().pan + 1f) * 50).toInt() }, 100, { if (it == 50) "centre" else if (it < 50) "L ${50 - it}" else "R ${it - 50}" }) { t().pan = it / 50f - 1f }
         addSlider(f1, "Pitch", { t().pitch + 24 }, 48, { val p = it - 24; if (p > 0) "+$p" else "$p" }) { t().pitch = it - 24 }   // 3.49: −24 .. +24
         fp.addView(f1, ui.fullWidth(4))
+        // 4.84: SPEED 50..200 %; Keep pitch = by time stretch, off = like a tape (the pitch follows)
+        val f1b = ui.row()
+        addSlider(f1b, "Speed", { (t().speed * 100).toInt().coerceIn(50, 200) - 50 }, 150, { "${it + 50}%" }) { t().speed = (it + 50) / 100f }
+        keepBtn = colored("Keep pitch", Theme.BLUE) { t().speedKeep = !t().speedKeep; t().let { if (it.playing) it.slideReq = true }; refresh() }
+        f1b.addView(keepBtn, ui.w(1f, 3))
+        fp.addView(f1b, ui.fullWidth(4))
         val f2 = ui.row()
         addSlider(f2, "Low-pass", { fxv(0, 100) }, 100, { if (it >= 99) "open" else "$it%" }) { setFx(0, it / 100f, it < 99) }
         addSlider(f2, "High-pass", { fxv(1, 0) }, 100, { if (it <= 1) "open" else "$it%" }) { setFx(1, it / 100f, it > 1) }
@@ -812,6 +819,7 @@ class SamplingScreen(private val a: MainActivity) : Screen {
         graph.set(tt.fx)
         ui.styleButton(loopBtn, tt.loop, Theme.BLUE)
         ui.styleButton(revBtn, tt.reverse, Theme.BLUE)
+        ui.styleButton(keepBtn, tt.speedKeep, Theme.BLUE)
         refreshEcho()
         ui.styleButton(muteBtn, tt.mute, Theme.RED)
         if (!tt.fx.on[2]) room[sel] = 0                 // (3.45: reverb off, e.g. a fresh sound: Dry)

@@ -124,6 +124,8 @@ class Track(val index: Int) {
     @Volatile var xfadeMs = 0f            // crossfade at the loop point, 0..100 ms
     @Volatile var fitBars = 0             // 0 off, or the loop is stretched to 1 / 2 / 4 / 8 bars of the tempo
     @Volatile var keepPitch = false       // fit without changing the pitch (time stretch) instead of like a tape
+    @Volatile var speed = 1f              // 4.84: SPEED 0.5 .. 2 (the SAMPLE page's Speed slider)
+    @Volatile var speedKeep = false       // 4.84: speed without changing the pitch (time stretch) instead of like a tape
 
     // ---- 3.41: the SAMPLING page's small loop: the first 1/micro of a bar (at the tempo) repeats for as long as the part kept lasts ----
     @Volatile var micro = 0               // 0 off, or 32 / 16 / 8 / 4 / 2 / 1 (1/32 bar .. one bar)
@@ -157,7 +159,7 @@ class Track(val index: Int) {
     fun freshSound() {
         pitch = 0; robot = 0f; acap = 0f; atune = false; micro = 0; loop = false; reverse = false; boostDb = 0f
         start = 0f; end = 1f
-        pingPong = false; loopA = 0f; loopB = 1f; xfadeMs = 0f; fitBars = 0; keepPitch = false; slices = 0
+        pingPong = false; loopA = 0f; loopB = 1f; xfadeMs = 0f; fitBars = 0; keepPitch = false; speed = 1f; speedKeep = false; slices = 0
         for (k in 0 until FxChain.N) { fx.on[k] = false; fx.a[k] = FxChain.DEF_A[k]; fx.b[k] = FxChain.DEF_B[k] }
     }
     var microLen = 0.0                    // (audio thread) the loop's length in source samples

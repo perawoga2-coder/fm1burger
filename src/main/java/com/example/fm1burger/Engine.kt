@@ -1923,6 +1923,7 @@ class Engine {
                 t.rate = fit * 2.0.pow(t.pitch / 12.0)
             }
         }
+        applySpeed(t)
         // 3.41: the small loop (in source samples, so it keeps its length in time at any pitch)
         if (t.micro > 0) {
             t.microLen = Pat.barFrames(bpmF) / t.micro * (if (t.stretch) t.tlRate else t.rate)
@@ -1941,6 +1942,16 @@ class Engine {
         t.gPos[0] = t.pos
         t.gPos[1] = t.pos
         t.playing = true
+    }
+
+    /** 4.84: SPEED: like a tape (the pitch follows) or, with Keep pitch, by time stretch. Not while a loop is fitted to bars. */
+    private fun applySpeed(t: Track) {
+        val sp = t.speed.toDouble().coerceIn(0.25, 4.0)
+        if (sp == 1.0 || (t.loop && t.fitBars > 0)) return
+        if (t.speedKeep) {
+            t.stretch = true
+            t.tlRate = sp
+        } else t.rate *= sp
     }
 
     private fun sampleAt(d: FloatArray, p: Double): Float {
@@ -2038,6 +2049,7 @@ class Engine {
                 val fit = (t.vEnd - t.vStart) / (t.fitBars * Pat.barFrames(bpmF))
                 if (t.keepPitch) { t.stretch = true; t.tlRate = fit } else t.rate = fit * 2.0.pow(t.pitch / 12.0)
             }
+            applySpeed(t)
             if (t.micro > 0) {
                 t.microLen = Pat.barFrames(bpmF) / t.micro * (if (t.stretch) t.tlRate else t.rate)
                 t.microLeft = t.vEnd - t.vStart
@@ -2051,7 +2063,7 @@ class Engine {
         if (t.stretch) {
             // time stretch: two overlapping grains read at the pitch rate, the loop moves at the fit rate
             s = 0f
-            val pr = 2.0.pow(t.pitch / 12.0)
+            val pr = 2.0.pow((t.pitch + (if (t.speedKeep) t.semis else 0)) / 12.0)
             for (k in 0 until 2) {
                 if (t.gAge[k] == 0) t.gPos[k] = t.tl
                 val w = 0.5f - 0.5f * cos(6.2831855f * t.gAge[k] / GRAIN)

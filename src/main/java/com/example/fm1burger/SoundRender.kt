@@ -22,8 +22,13 @@ object SoundRender {
         val i1 = (tt.end * d.size).toInt().coerceIn(i0 + 1, d.size)
         var x = d.copyOfRange(i0, i1)
         if (tt.reverse) x.reverse()
-        if (tt.pitch != 0) {
-            val r = 2.0.pow(tt.pitch / 12.0)
+        // 4.84: SPEED: Keep pitch = the engine's own two-grain time stretch (what you hear is what is made), else like a tape
+        val pr = 2.0.pow(tt.pitch / 12.0)
+        val sp = tt.speed.toDouble().coerceIn(0.5, 2.0)
+        if (tt.speedKeep && abs(sp - 1.0) > 0.001) {
+            x = EditBake.grainStretch(x, pr, sp)
+        } else if (tt.pitch != 0 || abs(sp - 1.0) > 0.001) {
+            val r = pr * sp
             val n = max(1, (x.size / r).toInt())
             val y = FloatArray(n)
             for (k in 0 until n) {
@@ -93,11 +98,40 @@ object SoundRender {
  * takes that sound with the edits reset, and the first sound stays in the bank untouched. Delete the new one to go back.
  */
 object EditBake {
+    private fun at(x: FloatArray, p: Double): Float {
+        val i = p.toInt()
+        if (i < 0 || i >= x.size) return 0f
+        val s0 = x[i]
+        val s1 = if (i + 1 < x.size) x[i + 1] else 0f
+        return s0 + (s1 - s0) * (p - i).toFloat()
+    }
+
+    /** Time stretch as the engine does it: two Hann grains half a grain apart, read at the pitch rate [pr], the place moves at [sp]. */
+    fun grainStretch(x: FloatArray, pr: Double, sp: Double): FloatArray {
+        val g = Engine.GRAIN
+        val out = FloatArray(max(1, (x.size / sp).toInt()))
+        val pos = DoubleArray(2)
+        val age = intArrayOf(0, g / 2)
+        for (n in out.indices) {
+            val tl = n * sp
+            var s = 0f
+            for (k in 0 until 2) {
+                if (age[k] == 0) pos[k] = tl
+                val w = 0.5f - 0.5f * kotlin.math.cos(6.2831855f * age[k] / g)
+                s += at(x, pos[k]) * w
+                pos[k] = (pos[k] + pr).coerceIn(0.0, x.size - 1.0)
+                age[k] = (age[k] + 1) % g
+            }
+            out[n] = s
+        }
+        return out
+    }
+
     private val SUFFIX = Regex("(_edit)?(_fx)?$")
 
     /** The part kept, reverse, pitch, boost or the small loop. */
     fun hasEdit(t: Track): Boolean =
-        t.start > 0.001f || t.end < 0.999f || t.reverse || t.pitch != 0 || t.boostDb > 0.05f || t.micro > 0
+        t.start > 0.001f || t.end < 0.999f || t.reverse || t.pitch != 0 || t.boostDb > 0.05f || t.micro > 0 || abs(t.speed - 1f) > 0.001f
 
     /** Any effect on (the robot is one). */
     fun hasFx(t: Track): Boolean = t.fx.on.any { it } || t.robot > 0.001f || t.acap > 0.001f || t.atune
@@ -125,7 +159,7 @@ object EditBake {
         val nm = name(t.sampleName, edit, fx)
         val f: File = try { a.store.saveNew(nm, x, Cfg.SR) } catch (ex: Exception) { return false }
         e.setSample(i, f.name, x)
-        t.start = 0f; t.end = 1f; t.reverse = false; t.pitch = 0; t.boostDb = 0f; t.micro = 0; t.robot = 0f; t.acap = 0f; t.atune = false
+        t.start = 0f; t.end = 1f; t.reverse = false; t.pitch = 0; t.boostDb = 0f; t.micro = 0; t.speed = 1f; t.speedKeep = false; t.robot = 0f; t.acap = 0f; t.atune = false
         for (k in 0 until FxChain.N) t.fx.on[k] = false
         a.ui.toast("Sam Track ${i + 1}: the edits are in a new sound, ${f.nameWithoutExtension}")
         return true
