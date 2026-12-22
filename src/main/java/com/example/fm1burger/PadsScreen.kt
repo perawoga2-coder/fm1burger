@@ -723,11 +723,11 @@ class PadsScreen(private val a: MainActivity) : Screen {
         val pad = e.pads[q]
         val cur = pad.name
         if (!changed || k == start) {
-            a.assignPad(q, a.store.file(cur))          // (what was heard while editing goes back to the file)
+            a.assignPad(q, a.store.file(cur), keepFx = true)          // (what was heard while editing goes back to the file)
             return
         }
         if (k == DrumEdit.defaults(src)) {
-            a.assignPad(q, a.store.file(src))
+            a.assignPad(q, a.store.file(src), keepFx = true)
             onShow()
             return
         }

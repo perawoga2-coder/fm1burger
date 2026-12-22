@@ -581,6 +581,11 @@ class Engine {
         }
     }
 
+    /** 4.85: the pad stops at once (CLEAR PAD) */
+    fun padStop(i: Int) {
+        if (i in pads.indices) pads[i].req = -1f
+    }
+
     /** 4.58: the pad is let go (HOLD pads fade out) */
     fun padRelease(i: Int) {
         if (i in pads.indices) pads[i].relReq = true
@@ -658,7 +663,6 @@ class Engine {
         return if (n < 64) null else b.copyOf(n)
     }
 
-    fun grabbing(): Boolean = grabBuf != null || grabPending != null
     fun grabFull(): Boolean = grabBuf?.let { grabPos >= it.size } ?: false
 
     fun previewPlay(d: FloatArray) {

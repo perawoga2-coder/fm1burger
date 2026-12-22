@@ -627,8 +627,7 @@ class MpcScreen(private val a: MainActivity) : Screen {
     /** 4.61: CLEAR PAD: the selected pad is emptied (sound and settings) */
     private fun clearPad() {
         val q = selQ
-        e.padRelease(q)
-        e.padHit(q, -1f)
+        e.padStop(q)
         resetPadFx(q)
         a.assignPad(q, null)
         main.postDelayed({ onShow() }, 200)

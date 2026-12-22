@@ -61,8 +61,6 @@ class RecordFlow(private val a: MainActivity) {
     }
 
     fun isRecordingTrack(ti: Int): Boolean = a.recorder.running && recTrack == ti
-    fun isSamplingTrack(ti: Int): Boolean = isRecordingTrack(ti) && recLabel == "FM1"
-    fun isMicTrack(ti: Int): Boolean = isRecordingTrack(ti) && recLabel != "FM1"
 
     private fun stopOrToast(ti: Int) {
         if (recTrack == ti) a.recorder.stop() else a.ui.toast("Another recording is running. Stop it first.")
@@ -78,14 +76,6 @@ class RecordFlow(private val a: MainActivity) {
         // dev = null: Android picks the right microphone by itself
         // (internal mic, or the external mic when one is plugged in).
         begin(ti, null, 60.0, null, true, "Rec", -1, false)
-    }
-
-    fun onRecordOptions(ti: Int) {
-        if (a.recorder.running) {
-            stopOrToast(ti)
-            return
-        }
-        recordDialog(ti)
     }
 
     /** The Edit tab: record from any input into a new sample and open it in the editor. */
@@ -108,20 +98,11 @@ class RecordFlow(private val a: MainActivity) {
         if (dev == null) {
             problem(
                 "No instrument input found",
-                "Connect a synth, drum machine or any instrument with a USB audio cable (or a line cable) and try again.\n\n" +
-                    "Long press S to choose another input."
+                "Connect a synth, drum machine or any instrument with a USB audio cable (or a line cable) and try again."
             )
             return
         }
         begin(ti, dev, 60.0, null, true, "FM1", -1, true)
-    }
-
-    fun onSampleOptions(ti: Int) {
-        if (a.recorder.running) {
-            stopOrToast(ti)
-            return
-        }
-        sampleDialog(ti)
     }
 
     // ---------------- dialogs ----------------
@@ -178,52 +159,6 @@ class RecordFlow(private val a: MainActivity) {
                 val gate: (() -> Boolean)? =
                     if (wait.isChecked && a.engine.playing) makeBarGate() else null
                 begin(ti, dev, maxSec, gate, auto.isChecked, "Rec", -1, ti < 0)
-            }
-            .setNegativeButton("Cancel", null)
-            .show()
-    }
-
-    private fun noteName(n: Int): String {
-        val names = arrayOf("C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B")
-        return "$n  (${names[n % 12]}${n / 12 - 1})"
-    }
-
-    private fun sampleDialog(ti: Int) {
-        val ui = a.ui
-        val devs = a.recorder.inputs()
-        val box = ui.col()
-        box.setPadding(ui.dp(20), ui.dp(10), ui.dp(20), ui.dp(4))
-        box.addView(ui.text("Audio input (an instrument over USB, or a line in)", 13f, Theme.DIM))
-        val src = ui.spinner(devs.map { a.recorder.label(it) }.ifEmpty { listOf("No input found") }) {}
-        val fm = a.recorder.fm1Input()
-        val fmIdx = if (fm == null) -1 else devs.indexOfFirst { it.id == fm.id }
-        if (fmIdx >= 0) src.setSelection(fmIdx)
-        box.addView(src)
-        val canMidi = a.midi.connected
-        val sendNote = check("Play a note on the instrument while sampling (needs SYNC / MIDI)", canMidi)
-        sendNote.isEnabled = canMidi
-        box.addView(sendNote)
-        val notes = (36..84).toList()
-        box.addView(ui.text("Note", 13f, Theme.DIM))
-        val noteSp = ui.spinner(notes.map { noteName(it) }) {}
-        noteSp.setSelection(notes.indexOf(60))
-        box.addView(noteSp)
-        box.addView(ui.text("Length", 13f, Theme.DIM))
-        val secs = doubleArrayOf(60.0, 2.0, 4.0, 8.0, 16.0, 30.0)
-        val labels = listOf("Manual stop (max 60 s)", "2 s", "4 s", "8 s", "16 s", "30 s")
-        val lenSp = ui.spinner(labels) {}
-        box.addView(lenSp)
-        val auto = check("Auto level to 90% after sampling", true)
-        box.addView(auto)
-        box.addView(tip("The line / 3.5 mm input can clip. If you see CLIPPING, lower the volume on the instrument and sample again."))
-
-        AlertDialog.Builder(a)
-            .setTitle("Sample an instrument into track ${ti + 1}")
-            .setView(ScrollView(a).also { it.addView(box) })
-            .setPositiveButton("Sample") { _, _ ->
-                val dev = devs.getOrNull(src.selectedItemPosition)
-                val note = if (sendNote.isChecked && canMidi) notes[noteSp.selectedItemPosition] else -1
-                begin(ti, dev, secs[lenSp.selectedItemPosition], null, auto.isChecked, "FM1", note, true)
             }
             .setNegativeButton("Cancel", null)
             .show()

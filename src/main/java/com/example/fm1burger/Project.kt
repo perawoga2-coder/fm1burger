@@ -119,6 +119,18 @@ class Project(private val a: MainActivity) {
             }
             o.put("padRowVol", pvv)
             o.put("padRowMute", pmm)
+            // 4.85: the MPC page's knobs of each pad go with the work, so NEW / RESUME and a backup keep them
+            val ppi = JSONArray()
+            val pfi = JSONArray()
+            val pde = JSONArray()
+            for (p in e.pads) {
+                ppi.put(p.pitch.toDouble())
+                pfi.put(p.filter.toDouble())
+                pde.put(p.decay.toDouble())
+            }
+            o.put("padPitch", ppi)
+            o.put("padFilter", pfi)
+            o.put("padDecay", pde)
             val dfo = JSONArray()
             val dfa = JSONArray()
             val dfb = JSONArray()
@@ -242,8 +254,22 @@ class Project(private val a: MainActivity) {
                 for (i in 0 until minOf(ps.length(), Cfg.PADS)) {
                     val name = ps.optString(i, "")
                     if (name.isNotEmpty()) hadPads = true
-                    if (!blank && name.isNotEmpty() && a.store.file(name).exists()) a.assignPad(i, a.store.file(name))
+                    if (!blank && name.isNotEmpty() && a.store.file(name).exists()) a.assignPad(i, a.store.file(name), keepFx = true)
                 }
+            }
+            val ppi = o.optJSONArray("padPitch")          // 4.85 (an older project has none: the pads stay as they are)
+            val pfi = o.optJSONArray("padFilter")
+            val pde = o.optJSONArray("padDecay")
+            if (!blank && ppi != null && pfi != null && pde != null) {
+                val mpc = a.getSharedPreferences("mpc", 0).edit()
+                for (i in 0 until minOf(Cfg.PADS, ppi.length(), pfi.length(), pde.length())) {
+                    val p = e.pads[i]
+                    p.pitch = ppi.optDouble(i, 0.0).toFloat().coerceIn(-12f, 12f)
+                    p.filter = pfi.optDouble(i, 1.0).toFloat().coerceIn(0f, 1f)
+                    p.decay = pde.optDouble(i, 1.0).toFloat().coerceIn(0f, 1f)
+                    mpc.putFloat("pitch$i", p.pitch).putFloat("filter$i", p.filter).putFloat("decay$i", p.decay)
+                }
+                mpc.apply()
             }
             val po = o.optJSONArray("padOn")
             val pl = o.optJSONArray("padLvl")

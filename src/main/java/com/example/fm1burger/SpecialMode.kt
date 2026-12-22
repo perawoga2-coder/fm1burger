@@ -101,7 +101,6 @@ class SpecialMode(private val a: MainActivity) {
     @Volatile private var framePending = false
     private var keyLevel = 3                     // 4.26: KEY 1-5: how hard the cut is (1 soft, the room shows through; 5 hard edge)
     private var keyBtn: Button? = null
-    private var prevMask: FloatArray? = null     // 4.26: the last picture's cut, mixed in so the edge does not shake
     private val keyLo = floatArrayOf(0.10f, 0.20f, 0.35f, 0.45f, 0.50f)
     private val keyHi = floatArrayOf(0.90f, 0.75f, 0.75f, 0.58f, 0.53f)     // 4.27: level 3 = the cut of 4.25 again
 

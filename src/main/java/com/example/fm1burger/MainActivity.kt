@@ -2312,30 +2312,6 @@ class MainActivity : Activity() {
         dlg.show()
     }
 
-    /** The L button: load a sample into a track from the library, or from this device. */
-    fun loadDialog(i: Int) {
-        val files = store.list()
-        val items = ArrayList<String>()
-        items.add("Browse this device (files, downloads, SD card)...")
-        items.add("(empty this slot)")
-        items.add("The sounds in the list (tap to hear, then LOAD)...")      // 4.81
-        AlertDialog.Builder(this)
-            .setTitle("Load into track ${i + 1}")
-            .setItems(items.toTypedArray()) { _, which ->
-                when (which) {
-                    0 -> {
-                        importTarget = i
-                        importFiles(false)
-                    }
-                    1 -> assignTrack(i, null)
-                    else -> hearList("Load into track ${i + 1}", files, Array(files.size) { files[it].nameWithoutExtension }) { f ->
-                        if (f != null) assignTrack(i, f, fresh = true)
-                    }
-                }
-            }
-            .show()
-    }
-
     /** [fresh]: a new sound for the track (recorded, loaded, picked): the track starts clean (Track.freshSound). */
     /** 4.16: tracks whose edits are baked as soon as their sound has loaded (the start of the app). */
     val bakeAfterLoad = HashSet<Int>()
@@ -2366,7 +2342,8 @@ class MainActivity : Activity() {
         }.start()
     }
 
-    fun assignPad(i: Int, f: File?) {
+    /** [keepFx]: the same work coming back (RESUME, a changed file read again): the pad keeps its PITCH / FILTER / DECAY. */
+    fun assignPad(i: Int, f: File?, keepFx: Boolean = false) {
         val gen = if (i in padGen.indices) ++padGen[i] else 0
         if (f == null) {
             engine.setPad(i, "", null)
@@ -2379,7 +2356,7 @@ class MainActivity : Activity() {
                 if (i in padGen.indices && padGen[i] != gen) return@runOnUiThread
                 if (d == null) ui.toast("Cannot read ${f.name}") else {
                     engine.setPad(i, f.name, d)
-                    (screens.getOrNull(TAB_MPC) as? MpcScreen)?.resetPadFx(i)
+                    if (!keepFx) (screens.getOrNull(TAB_MPC) as? MpcScreen)?.resetPadFx(i)
                 }
                 refreshCurrent()
             }
@@ -2392,6 +2369,8 @@ class MainActivity : Activity() {
      */
     fun assignPads(idx: IntArray, files: List<File?>) {
         val n = minOf(idx.size, files.size)
+        // 4.85: the loads are counted when they are asked for, so a pick made while a kit is still loading wins
+        val gen = IntArray(n) { val i = idx[it]; if (i in padGen.indices) ++padGen[i] else 0 }
         Thread {
             val data = arrayOfNulls<FloatArray>(n)
             for (j in 0 until n) {
@@ -2402,10 +2381,9 @@ class MainActivity : Activity() {
                 var bad: String? = null
                 for (j in 0 until n) {
                     val i = idx[j]
-                    if (i !in 0 until Cfg.PADS) continue
+                    if (i !in 0 until Cfg.PADS || padGen[i] != gen[j]) continue
                     val f = files[j]
                     val d = data[j]
-                    padGen[i]++
                     if (f == null) engine.setPad(i, "", null)
                     else if (d == null) bad = f.name
                     else {
@@ -2421,7 +2399,7 @@ class MainActivity : Activity() {
 
     fun reloadByName(name: String) {
         for (i in 0 until Cfg.TRACKS) if (engine.tracks[i].sampleName == name) assignTrack(i, store.file(name))
-        for (i in 0 until Cfg.PADS) if (engine.pads[i].name == name) assignPad(i, store.file(name))
+        for (i in 0 until Cfg.PADS) if (engine.pads[i].name == name) assignPad(i, store.file(name), keepFx = true)
         engine.bank.forgetSound(name)       // (3.34: the queue slots read the changed file again)
         engine.bank.wantSounds = true
     }

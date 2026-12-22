@@ -215,6 +215,7 @@ object MixSend {
     private fun copyEngine(s: Engine, d: Engine) {
         d.bpmF = s.bpmF
         d.padVol = s.padVol
+        d.swingTicks = s.swingTicks
         for (i in 0 until Cfg.TRACKS) {
             val a = s.tracks[i]
             val b = d.tracks[i]
@@ -244,6 +245,8 @@ object MixSend {
             b.acapMinor = a.acapMinor
             b.acapWidth = a.acapWidth
             b.keepPitch = a.keepPitch
+            b.speed = a.speed
+            b.speedKeep = a.speedKeep
             b.slices = a.slices
             a.sliceOf.copyInto(b.sliceOf)
             a.sliceRev.copyInto(b.sliceRev)
@@ -263,6 +266,9 @@ object MixSend {
             a.lvl.copyInto(b.lvl)
             b.volume = a.volume
             b.mute = a.mute
+            b.pitch = a.pitch
+            b.filter = a.filter
+            b.decay = a.decay
         }
         copyFx(s.drumFx, d.drumFx)
         d.drumHeavy.amount = s.drumHeavy.amount
