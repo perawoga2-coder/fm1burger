@@ -537,7 +537,8 @@ class SynthScreen(private val a: MainActivity, private val fixed: Int = -1) : Sc
             kb.addView(b, lp)
         }
         anaBox.addView(kb, ui.fullWidth(4))
-        seqPanel = AnalogSeqPanel(a, e.analogSeq, prep)
+        // 4.86: on the Analog synth page the length / bar row sits with the step squares, not at the top
+        seqPanel = AnalogSeqPanel(a, e.analogSeq, prep, if (fixed == 1) prep.barRow else null)
         seqPanel.onCleared = { if (::synthRoll.isInitialized) synthRoll.refresh() }
         anaBox.addView(seqPanel.view, ui.fullWidth(8))
         val sq = e.analogSeq

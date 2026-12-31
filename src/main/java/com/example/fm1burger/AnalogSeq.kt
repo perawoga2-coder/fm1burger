@@ -1,5 +1,6 @@
 package com.example.fm1burger
 
+import android.view.View
 import android.graphics.Color
 import android.widget.Button
 import android.widget.LinearLayout
@@ -180,7 +181,7 @@ class AnalogSeq(private val syn: AnalogSynth) {
 }
 
 /** The screen part of the analog synth sequencer. */
-class AnalogSeqPanel(private val a: MainActivity, private val seq: AnalogSeq, prep: PrepareBar? = null) {
+class AnalogSeqPanel(private val a: MainActivity, private val seq: AnalogSeq, prep: PrepareBar? = null, barRow: View? = null) {
 
     private val ui = a.ui
     private val e = a.engine
@@ -253,7 +254,7 @@ class AnalogSeqPanel(private val a: MainActivity, private val seq: AnalogSeq, pr
         clearBtn.textSize = 15f
         clearBtn.typeface = Ui.BOLD
         ui.styleButton(clearBtn, true, Theme.RED)
-        view.addView(StepDock(a, prep, barCells.box, fill = false, extra = clearBtn).view, ui.fullWidth(6))      // 3.37
+        view.addView(StepDock(a, prep, barCells.box, fill = false, extra = clearBtn, under = barRow).view, ui.fullWidth(6))      // 3.37
         info = ui.text("", 13f, Theme.TEXT, true)
         view.addView(info, ui.fullWidth(4))
 

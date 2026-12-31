@@ -34,9 +34,11 @@ class PrepareBar(private val a: MainActivity, withTransport: Boolean, private va
     private val barBtns = ArrayList<Button>()
     private val followBtn: Button
     // 4.69: the same length and bar buttons again, in the step dock between EDIT and PLAY
-    private var dockLen: Button? = null
-    private val dockBars = ArrayList<Button>()
-    private var dockFollow: Button? = null
+    // (4.86: a page may have more than one dock, so each group is kept and styled on its own)
+    private class Dock(val len: Button, val bars: List<Button>, val follow: Button)
+    private val docks = ArrayList<Dock>()
+    /** 4.86: the page's own length / meter / bar / Follow row, for a page that puts it next to its steps. */
+    val barRow: LinearLayout
     private var pageKey = ""
     /** Called when the bar shown or the pattern length changed: the page redraws its steps. */
     var onPage: (() -> Unit)? = null
@@ -80,6 +82,7 @@ class PrepareBar(private val a: MainActivity, withTransport: Boolean, private va
         followBtn.textSize = 12f
         pr.addView(followBtn, ui.w(1.1f, 2))
         view.addView(pr, ui.fullWidth(4))
+        barRow = pr
         hint = ui.text("", 11f, Theme.YELLOW)
         hint.visibility = View.GONE
         view.addView(hint, ui.fullWidth(2))
@@ -140,15 +143,17 @@ class PrepareBar(private val a: MainActivity, withTransport: Boolean, private va
     }
 
     private fun styleDock() {
-        val dl = dockLen ?: return
         val bars = Pat.bars()
         val vb = Pat.viewBar()
-        dl.text = if (bars == 1) "1 bar" else "$bars bars"
-        ui.styleButton(dl, bars > 1, Theme.TEAL)
-        dockFollow?.let { it.visibility = if (bars > 1) View.VISIBLE else View.GONE; ui.styleButton(it, Pat.follow, Theme.TEAL) }
-        for (k in dockBars.indices) {
-            dockBars[k].visibility = if (k < bars) View.VISIBLE else View.GONE
-            ui.styleButton(dockBars[k], k == vb && bars > 1, Theme.TEAL)
+        for (d in docks) {
+            d.len.text = if (bars == 1) "1 bar" else "$bars bars"
+            ui.styleButton(d.len, bars > 1, Theme.TEAL)
+            d.follow.visibility = if (bars > 1) View.VISIBLE else View.GONE
+            ui.styleButton(d.follow, Pat.follow, Theme.TEAL)
+            for (k in d.bars.indices) {
+                d.bars[k].visibility = if (k < bars) View.VISIBLE else View.GONE
+                ui.styleButton(d.bars[k], k == vb && bars > 1, Theme.TEAL)
+            }
         }
     }
 
@@ -157,7 +162,7 @@ class PrepareBar(private val a: MainActivity, withTransport: Boolean, private va
         val g = ui.row()
         val lb = ui.button("1 bar") { a.patternLengthDialog() }
         lb.textSize = 12f
-        dockLen = lb
+        val numbers = ArrayList<Button>()
         g.addView(lb, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1.4f))
         for (k in 0 until Pat.MAX_BARS) {
             val b = ui.button("${k + 1}") {
@@ -166,7 +171,7 @@ class PrepareBar(private val a: MainActivity, withTransport: Boolean, private va
                 refreshPage()
             }
             b.textSize = 12f
-            dockBars.add(b)
+            numbers.add(b)
             g.addView(b, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 0.6f))
         }
         val fb = ui.button("Follow") {
@@ -174,7 +179,7 @@ class PrepareBar(private val a: MainActivity, withTransport: Boolean, private va
             refreshPage()
         }
         fb.textSize = 12f
-        dockFollow = fb
+        docks.add(Dock(lb, numbers, fb))
         g.addView(fb, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1.1f))
         styleDock()
         return g

@@ -47,7 +47,9 @@ class StepDock(
     /** 3.50: false = the grid keeps its own size when EDIT locks (what is under it stays on the screen) */
     private val fill: Boolean = true,
     /** 3.50: one more button in the dock's bar (the Analog synth's CLEAR) */
-    extra: View? = null
+    extra: View? = null,
+    /** 4.86: a row under the dock's bar, right above the grid (it replaces the bar buttons inside the bar) */
+    under: View? = null
 ) {
     private val ui = a.ui
     private val e = a.engine
@@ -111,7 +113,7 @@ class StepDock(
         val hgt = ui.dp(56)
         val m = ui.dp(3)
         bar.addView(editBtn, LinearLayout.LayoutParams(0, hgt, 1.2f).also { it.setMargins(m, m, m, m) })
-        if (prep != null) bar.addView(prep.dockGroup(), LinearLayout.LayoutParams(0, hgt, 2.4f).also { it.setMargins(m, m, m, m) })
+        if (prep != null && under == null) bar.addView(prep.dockGroup(), LinearLayout.LayoutParams(0, hgt, 2.4f).also { it.setMargins(m, m, m, m) })
         bar.addView(playBtn, LinearLayout.LayoutParams(0, hgt, 2f).also { it.setMargins(m, m, m, m) })
         bar.addView(pBtn, LinearLayout.LayoutParams(ui.dp(60), hgt).also { it.setMargins(m, m, m, m) })
         bar.addView(upBtn, LinearLayout.LayoutParams(ui.dp(52), hgt).also { it.setMargins(m, m, m, m) })
@@ -122,6 +124,10 @@ class StepDock(
         downBtn.visibility = View.GONE
         ui.styleButton(editBtn, true, Theme.YELLOW)
         view.addView(bar)
+        if (under != null) {
+            (under.parent as? ViewGroup)?.removeView(under)
+            view.addView(under, ui.fullWidth(2))
+        }
         (grid.parent as? ViewGroup)?.removeView(grid)
         holder.addView(grid, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, gridH))
         view.addView(holder, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
